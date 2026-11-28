@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use riven_launch::vault;
+use riven_launch::accounts::vault;
 use serde::Deserialize;
 use serde_json::json;
 

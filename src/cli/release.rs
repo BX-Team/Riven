@@ -3,7 +3,7 @@ use std::process::ExitCode;
 
 use anyhow::bail;
 use console::style;
-use riven_build::ship::{self, ExportKind};
+use riven_build::release::ship::{self, ExportKind};
 use riven_format::InstallSide;
 use serde_json::json;
 

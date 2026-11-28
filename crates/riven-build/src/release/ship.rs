@@ -7,8 +7,8 @@ use riven_format::{Channel, Entry, InstallSide, KeyPair, Release, ReleaseNote, S
 use riven_resolve::JarFetcher;
 
 use crate::author::AuthorError;
-use crate::deploy::{self, DeployError, Deployed};
-use crate::export::{self, Exported, Format, needs_bytes, selected};
+use crate::release::deploy::{self, DeployError, Deployed};
+use crate::release::export::{self, Exported, Format, needs_bytes, selected};
 use crate::release::{self, Built};
 use crate::workspace::{StoreJars, Workspace, ensure_gitignore};
 

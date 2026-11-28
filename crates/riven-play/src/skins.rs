@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use riven_launch::agent::SkinsAgent;
+use riven_launch::game::agent::SkinsAgent;
 
 use crate::{PlayError, done, id, network, read};
 

@@ -15,7 +15,7 @@ use gpui::{
 use gpui_base::Scrollbar;
 use gpui_base::input::{InputEvent, InputState};
 use riven_format::{Loader, LoaderKind, Release};
-use riven_launch::launchers::{self, Foreign, Launcher};
+use riven_launch::import::launchers::{self, Foreign, Launcher};
 use riven_sources::{Cache, Hit, Modrinth, Version};
 use riven_sync::update::{self, Request};
 use rust_i18n::t;
@@ -221,7 +221,7 @@ async fn prepare_mrpack(
     progress: mpsc::UnboundedSender<SharedString>,
 ) -> Result<(Release, String), String> {
     let out = packs_dir()?.join(format!("{stem}.riven"));
-    riven_build::ship::archive_mrpack(&source, &out, |stage| {
+    riven_build::release::ship::archive_mrpack(&source, &out, |stage| {
         let _ = progress.send(import_stage(stage));
     })
     .await
@@ -713,7 +713,8 @@ impl NewInstance {
                     t!("new_instance.importing").into(),
                     async move {
                         tokio::task::spawn_blocking(move || {
-                            riven_launch::prism::import(&store, &path).map_err(|e| e.to_string())
+                            riven_launch::import::prism::import(&store, &path)
+                                .map_err(|e| e.to_string())
                         })
                         .await
                         .map_err(|e| e.to_string())?

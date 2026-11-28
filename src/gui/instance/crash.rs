@@ -5,7 +5,9 @@ use gpui::{
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
     div, px, relative,
 };
-use riven_launch::crash::{Cause, Dependency, Diagnosis, Native, Ticking, TickingKind, Vendor};
+use riven_launch::instances::crash::{
+    Cause, Dependency, Diagnosis, Native, Ticking, TickingKind, Vendor,
+};
 use rust_i18n::t;
 
 use crate::gui::common::state::AppState;
@@ -184,7 +186,7 @@ fn disableable(id: &str, file: &Path, cx: &App) -> bool {
     let (Some(instance), Some(store)) = (state.instance(id), state.store.as_ref()) else {
         return false;
     };
-    file.is_file() && riven_launch::own::editable(instance, &store.game_dir(id))
+    file.is_file() && riven_launch::instances::own::editable(instance, &store.game_dir(id))
 }
 
 fn disable(id: &str, file: &Path, name: &str, cx: &mut App) {
@@ -196,7 +198,7 @@ fn disable(id: &str, file: &Path, name: &str, cx: &mut App) {
     let (Some(instance), Some(store)) = (instance, store) else {
         return;
     };
-    let result = riven_launch::own::disable_mod(&instance, &store.game_dir(id), file);
+    let result = riven_launch::instances::own::disable_mod(&instance, &store.game_dir(id), file);
     state.update(cx, |s, cx| match result {
         Ok(()) => {
             *s.revisions.entry(id.to_owned()).or_default() += 1;
@@ -339,12 +341,13 @@ fn details_button(id: &str, diagnosis: &Diagnosis, size: ButtonSize) -> Button {
 
 /// Whether a log file is one the analysis reads: a crash report or a JVM crash log.
 pub fn explains(game_dir: &Path, path: &Path) -> bool {
-    path.parent() == Some(&game_dir.join("crash-reports")) || riven_launch::crash::is_jvm(path)
+    path.parent() == Some(&game_dir.join("crash-reports"))
+        || riven_launch::instances::crash::is_jvm(path)
 }
 
 /// Explains a crash report or JVM log, for a background thread; `None` for other logs.
 pub fn explain(game_dir: PathBuf, path: PathBuf) -> Option<Diagnosis> {
     explains(&game_dir, &path)
-        .then(|| riven_launch::crash::explain(&game_dir, &path))
+        .then(|| riven_launch::instances::crash::explain(&game_dir, &path))
         .flatten()
 }

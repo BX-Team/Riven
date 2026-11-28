@@ -16,7 +16,7 @@ use crate::gui::common::time;
 use crate::gui::shell::app;
 use moonglass::theme::{ActiveTheme as _, Palette};
 use moonglass::{Button, IconName, h_flex, icon, scrollbar, scrollbars, v_flex};
-use riven_launch::logs::{LogFile, LogKind};
+use riven_launch::instances::logs::{LogFile, LogKind};
 
 const ROW_HEIGHT: f32 = 20.;
 const LIST_WIDTH: f32 = 230.;
@@ -48,7 +48,7 @@ pub struct LogsView {
     /// The last paste of what is shown.
     pasted: Option<String>,
     /// Why the game crashed, when a crash report is shown and tells.
-    diagnosis: Option<riven_launch::crash::Diagnosis>,
+    diagnosis: Option<riven_launch::instances::crash::Diagnosis>,
     _state: Subscription,
 }
 
@@ -105,7 +105,7 @@ impl LogsView {
             loop {
                 cx.background_executor().timer(RESCAN).await;
                 let dir = dir.clone();
-                let files = runtime::blocking(move || riven_launch::logs::list(&dir))
+                let files = runtime::blocking(move || riven_launch::instances::logs::list(&dir))
                     .await
                     .unwrap_or_default();
                 let alive = this.update(cx, |this, cx| {
@@ -149,14 +149,14 @@ impl LogsView {
         let dir = self.game_dir.clone();
         cx.spawn(async move |this, cx| {
             let (files, lines, diagnosis) = runtime::blocking(move || {
-                let lines = riven_launch::logs::read(&path)
+                let lines = riven_launch::instances::logs::read(&path)
                     .map(|text| {
                         text.lines()
                             .map(|l| (false, SharedString::from(riven_launch::strip_ansi(l))))
                             .collect::<Vec<_>>()
                     })
                     .unwrap_or_default();
-                let files = riven_launch::logs::list(&dir);
+                let files = riven_launch::instances::logs::list(&dir);
                 (files, lines, super::crash::explain(dir, path))
             })
             .await
@@ -202,9 +202,10 @@ impl LogsView {
         self.uploading = true;
         cx.notify();
         cx.spawn(async move |this, cx| {
-            let posted = runtime::spawn(async move { riven_launch::logs::upload(&text).await })
-                .await
-                .unwrap_or_else(|_| Err(riven_launch::LaunchError::Upload("cancelled".into())));
+            let posted =
+                runtime::spawn(async move { riven_launch::instances::logs::upload(&text).await })
+                    .await
+                    .unwrap_or_else(|_| Err(riven_launch::LaunchError::Upload("cancelled".into())));
             let _ = this.update(cx, |this, cx| {
                 this.uploading = false;
                 match posted {

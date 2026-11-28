@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 use crate::{LaunchError, io};
 
 /// Built from `agent/` by `./gradlew build`, which writes it here.
-const JAR: &[u8] = include_bytes!("../riven-agent.jar");
+const JAR: &[u8] = include_bytes!("../../riven-agent.jar");
 
 /// Riven's agent in the game: it lets the LAN list hear worlds friends share through Riven, and shows BX ID
 /// skins when `skins` is set.

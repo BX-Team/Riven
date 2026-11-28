@@ -11,7 +11,7 @@ use gpui_base::PopoverState;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{IconName, UiText as _, h_flex, icon, motion, v_flex};
 use riven_launch::game::{self, QuickPlay};
-use riven_launch::worlds::{self, Server, World};
+use riven_launch::instances::worlds::{self, Server, World};
 use riven_play::Friend;
 use rust_i18n::t;
 

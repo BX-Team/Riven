@@ -1,3 +1,5 @@
+pub mod agent;
+
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -12,7 +14,7 @@ use riven_game::{Event, GameVersion, Loader, Step};
 use riven_sync::install;
 use riven_sync::update::{self, Check, Pending, Request};
 
-use crate::agent::Agent;
+use crate::game::agent::Agent;
 use crate::instances::Instances;
 use crate::{LaunchError, io};
 
@@ -83,7 +85,7 @@ pub enum Progress {
         code: Option<i32>,
         played: u64,
         /// Why it most likely crashed or refused to load, when the logs tell.
-        crash: Option<Box<crate::crash::Diagnosis>>,
+        crash: Option<Box<crate::instances::crash::Diagnosis>>,
     },
 }
 
@@ -215,7 +217,7 @@ async fn update_pack(
     let files = riven_sync::Store::default_location().ok_or(LaunchError::NoDir("data"))?;
     let http = riven_sources::client();
     let request = Request {
-        skip: crate::own::pack_skips(&game_dir)?,
+        skip: crate::instances::own::pack_skips(&game_dir)?,
         ..Request::default()
     };
     let pending = match update::check(&files, &http, &game_dir, &request).await {
@@ -273,8 +275,8 @@ async fn apply(
     {
         tracing::warn!("{e}");
     }
-    crate::own::follow_pack(&game_dir, &release)?;
-    let names = crate::own::yield_to_pack(&game_dir, &release, &state.files)?;
+    crate::instances::own::follow_pack(&game_dir, &release)?;
+    let names = crate::instances::own::yield_to_pack(&game_dir, &release, &state.files)?;
     if !names.is_empty() {
         report(Progress::Replaced { names });
     }
@@ -302,7 +304,7 @@ pub async fn install_pack(
     let mut instance = store.load(id)?;
     let game_dir = store.game_dir(id);
     std::fs::create_dir_all(&game_dir).map_err(io(&game_dir))?;
-    request.skip = crate::own::pack_skips(&game_dir)?;
+    request.skip = crate::instances::own::pack_skips(&game_dir)?;
     report(Progress::Stage(Stage::Pack));
     let files = riven_sync::Store::default_location().ok_or(LaunchError::NoDir("data"))?;
     let http = riven_sources::client();
@@ -434,7 +436,9 @@ pub async fn play(
         quick_play: match quick_play {
             Some(QuickPlay::World(_)) if !prepared.quick_play() => None,
             Some(QuickPlay::Server(address)) => {
-                if let Err(e) = crate::worlds::record_join(&store.dir(id), &game_dir, &address) {
+                if let Err(e) =
+                    crate::instances::worlds::record_join(&store.dir(id), &game_dir, &address)
+                {
                     tracing::warn!("{e}");
                 }
                 Some(QuickPlay::Server(if prepared.quick_play() {
@@ -604,9 +608,9 @@ async fn diagnose(
     launched: SystemTime,
     code: Option<i32>,
     output: Vec<String>,
-) -> Option<Box<crate::crash::Diagnosis>> {
+) -> Option<Box<crate::instances::crash::Diagnosis>> {
     tokio::task::spawn_blocking(move || {
-        crate::crash::diagnose(&game_dir, launched, crashed(code), &output)
+        crate::instances::crash::diagnose(&game_dir, launched, crashed(code), &output)
     })
     .await
     .ok()

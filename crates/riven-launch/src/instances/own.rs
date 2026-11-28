@@ -11,7 +11,7 @@ use riven_sources::{Cache, Known, Modrinth};
 use riven_sync::{Store, install};
 
 use crate::instances::Instances;
-use crate::mods::{self, DISABLED};
+use crate::instances::mods::{self, DISABLED};
 use crate::{LaunchError, io};
 
 const API_CACHE_TTL: Duration = Duration::from_secs(3600);

@@ -4,12 +4,11 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::forge::Kind;
+use crate::loader::forge::Kind;
+use crate::loader::{forge, maven, processors};
 use crate::net::Download;
 use crate::version::{Features, Library, allowed};
-use crate::{
-    Dirs, Error, Event, Launch, Prepared, Report, Step, forge, io, maven, net, os, processors,
-};
+use crate::{Dirs, Error, Event, Launch, Prepared, Report, Step, io, net, os};
 
 const LIBRARIES: &str = "https://libraries.minecraft.net/";
 const FORGE_MAVEN: &str = "https://maven.minecraftforge.net/";

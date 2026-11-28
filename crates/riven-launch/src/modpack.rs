@@ -318,7 +318,7 @@ async fn archive(
             } else {
                 ImportKind::Packwiz
             };
-            riven_build::ship::archive_import(kind, source, &out, stage)
+            riven_build::release::ship::archive_import(kind, source, &out, stage)
                 .await
                 .map_err(download)?;
         }

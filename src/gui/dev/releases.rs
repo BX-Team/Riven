@@ -9,7 +9,9 @@ use gpui::{
 };
 use gpui_base::input::{InputEvent, InputState, TextareaState};
 use riven_build::author;
-use riven_build::ship::{self, DEFAULT_BRANCH, DEFAULT_REMOTE, DIST, ExportKind, FileChange};
+use riven_build::release::ship::{
+    self, DEFAULT_BRANCH, DEFAULT_REMOTE, DIST, ExportKind, FileChange,
+};
 use riven_format::Channel;
 use rust_i18n::t;
 

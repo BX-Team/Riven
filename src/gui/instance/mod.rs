@@ -26,7 +26,7 @@ use riven_format::Kind;
 use rust_i18n::t;
 
 use riven_launch::instances::Instances;
-use riven_launch::own::Workbench;
+use riven_launch::instances::own::Workbench;
 use riven_resolve::Plan;
 
 use crate::gui::common::runtime;
@@ -201,7 +201,7 @@ impl InstanceView {
                 cx.notify();
             }
         });
-        let from_pack = riven_launch::own::from_pack(&game_dir);
+        let from_pack = riven_launch::instances::own::from_pack(&game_dir);
         let mut view = Self {
             id,
             name,
@@ -277,9 +277,9 @@ impl InstanceView {
             Progress(usize, usize),
         }
         self.loading = true;
-        self.from_pack = riven_launch::own::from_pack(&self.game_dir);
+        self.from_pack = riven_launch::instances::own::from_pack(&self.game_dir);
         let shown = format!("{}/", folder(self.kind));
-        self.removed_pack = riven_launch::own::removed_pack_files(&self.game_dir)
+        self.removed_pack = riven_launch::instances::own::removed_pack_files(&self.game_dir)
             .iter()
             .filter(|p| p.as_str().starts_with(&shown))
             .count();
@@ -474,7 +474,7 @@ impl InstanceView {
     fn change_pack(
         &mut self,
         row: &ModRow,
-        change: riven_launch::own::PackChange,
+        change: riven_launch::instances::own::PackChange,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -485,7 +485,9 @@ impl InstanceView {
             (self.game_dir.clone(), row.file.clone(), row.project.clone());
         self.change(
             async move {
-                riven_launch::own::change_pack_file(&game_dir, &file, &path, project, change)
+                riven_launch::instances::own::change_pack_file(
+                    &game_dir, &file, &path, project, change,
+                )
             },
             window,
             cx,
@@ -494,7 +496,7 @@ impl InstanceView {
 
     /// Brings back the pack files the player removed, by checking the pack again.
     fn restore_pack(&mut self, cx: &mut Context<Self>) {
-        if let Err(e) = riven_launch::own::restore_pack_files(&self.game_dir) {
+        if let Err(e) = riven_launch::instances::own::restore_pack_files(&self.game_dir) {
             self.notice = Some((true, e.to_string().into()));
             cx.notify();
             return;
@@ -550,16 +552,16 @@ impl InstanceView {
     fn set_enabled(&mut self, row: &ModRow, on: bool, window: &mut Window, cx: &mut Context<Self>) {
         if row.origin == Origin::Pack {
             let change = if on {
-                riven_launch::own::PackChange::Enable
+                riven_launch::instances::own::PackChange::Enable
             } else {
-                riven_launch::own::PackChange::Disable
+                riven_launch::instances::own::PackChange::Disable
             };
             self.change_pack(row, change, window, cx);
             return;
         }
         let file = row.file.clone();
         self.change(
-            async move { riven_launch::mods::set_enabled(&file, on).map(drop) },
+            async move { riven_launch::instances::mods::set_enabled(&file, on).map(drop) },
             window,
             cx,
         );
@@ -579,7 +581,7 @@ impl InstanceView {
                         let _ = view.update(cx, |this, cx| {
                             this.change_pack(
                                 &row,
-                                riven_launch::own::PackChange::Remove,
+                                riven_launch::instances::own::PackChange::Remove,
                                 window,
                                 cx,
                             )
@@ -614,7 +616,7 @@ impl InstanceView {
                         let file = file.clone();
                         let _ = view.update(cx, |this, cx| {
                             this.change(
-                                async move { riven_launch::mods::delete(&file) },
+                                async move { riven_launch::instances::mods::delete(&file) },
                                 window,
                                 cx,
                             )

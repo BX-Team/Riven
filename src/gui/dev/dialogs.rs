@@ -7,9 +7,9 @@ use gpui::{
     Styled as _, Subscription, WeakEntity, Window, div, px, relative,
 };
 use gpui_base::input::{InputEvent, InputState};
+use riven_build::author::pull::Drift;
 use riven_build::author::{self, AuthorError};
 use riven_build::import::{ImportKind, ImportStage, Scope, import_pack};
-use riven_build::pull::Drift;
 use riven_build::workspace::{OVERRIDE_SIDES, OVERRIDES, Workspace};
 use riven_format::{Kind, LoaderKind, Reason};
 use riven_resolve::Plan;
@@ -830,7 +830,7 @@ impl PullConfigs {
             });
         if let (Some(ws), Some(dir)) = (workspace.clone(), game_dir.clone()) {
             cx.spawn(async move |this, cx| {
-                let found = runtime::blocking(move || riven_build::pull::drift(&ws, &dir))
+                let found = runtime::blocking(move || riven_build::author::pull::drift(&ws, &dir))
                     .await
                     .unwrap_or_else(|_| Err(AuthorError::NoDataDir));
                 let _ = this.update(cx, |this, cx| {
@@ -874,7 +874,7 @@ impl PullConfigs {
                 ..d.clone()
             })
             .collect();
-        match riven_build::pull::take(ws, dir, &picked) {
+        match riven_build::author::pull::take(ws, dir, &picked) {
             Ok(n) => {
                 let _ = self.view.update(cx, |view, cx| {
                     view.refresh_tree(cx);

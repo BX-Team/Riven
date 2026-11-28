@@ -53,7 +53,7 @@ pub async fn install(out: &Output, args: InstallArgs) -> anyhow::Result<ExitCode
         channel: args.channel,
         side: args.side.map(Into::into),
         groups: args.groups,
-        skip: riven_launch::own::pack_skips(&dir)?,
+        skip: riven_launch::instances::own::pack_skips(&dir)?,
         ..Request::default()
     };
 

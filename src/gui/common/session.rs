@@ -32,7 +32,7 @@ pub struct Session {
     /// Why the pack could not be checked, shown under the status.
     pub notice: Option<SharedString>,
     /// Why the game most likely crashed, once it exited.
-    pub crash: Option<riven_launch::crash::Diagnosis>,
+    pub crash: Option<riven_launch::instances::crash::Diagnosis>,
     /// Stops the work while it has not started the game yet.
     abort: Option<runtime::Abort>,
     /// The instance's first pack install, which leaves nothing worth keeping when cancelled.
@@ -376,7 +376,7 @@ impl AppState {
         let Some(store) = self.store.clone() else {
             return;
         };
-        let fresh = !riven_launch::own::from_pack(&store.game_dir(id));
+        let fresh = !riven_launch::instances::own::from_pack(&store.game_dir(id));
         let instance = id.to_owned();
         self.run_session(
             id,
@@ -407,7 +407,7 @@ impl AppState {
         };
         let defaults = self.settings.launch.clone();
         let agent_on = self.agent_on();
-        let fresh = !riven_launch::own::from_pack(&store.game_dir(id));
+        let fresh = !riven_launch::instances::own::from_pack(&store.game_dir(id));
         let instance = id.to_owned();
         self.run_session(
             id,
@@ -514,7 +514,10 @@ impl AppState {
 }
 
 /// Riven's agent for this launch; when the skins service cannot be reached, it comes without skins.
-async fn agent((on, skins): (bool, bool), account: &Account) -> Option<riven_launch::agent::Agent> {
+async fn agent(
+    (on, skins): (bool, bool),
+    account: &Account,
+) -> Option<riven_launch::game::agent::Agent> {
     if !on {
         return None;
     }
@@ -527,5 +530,5 @@ async fn agent((on, skins): (bool, bool), account: &Account) -> Option<riven_lau
             .ok(),
         false => None,
     };
-    Some(riven_launch::agent::Agent { skins })
+    Some(riven_launch::game::agent::Agent { skins })
 }

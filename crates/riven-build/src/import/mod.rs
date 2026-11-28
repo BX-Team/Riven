@@ -1,3 +1,6 @@
+pub mod mrpack;
+pub mod packwiz;
+
 use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
@@ -12,8 +15,8 @@ use riven_resolve::Downloader;
 use riven_sources::{Cache, DependencyKind, Known, Matched, Modrinth};
 
 use crate::author::AuthorError;
-use crate::mrpack::Mrpack;
-use crate::packwiz::Packwiz;
+use crate::import::mrpack::Mrpack;
+use crate::import::packwiz::Packwiz;
 use crate::workspace::{
     OVERRIDES, PROJECT_FILE, StoreJars, Workspace, ensure_gitignore, game_meta, write_atomic,
 };

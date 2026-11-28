@@ -17,7 +17,7 @@ use riven_build::author::{self, AddRequest, AuthorError};
 use riven_format::{Kind, Reason, Side, Source as EntrySource};
 use riven_launch::LaunchError;
 use riven_launch::instances::Instances;
-use riven_launch::own::Workbench;
+use riven_launch::instances::own::Workbench;
 use riven_resolve::{Plan, ResolveError};
 use riven_sources::{Cache, Hit, Modrinth, Source as _, Support, Target};
 use rust_i18n::t;

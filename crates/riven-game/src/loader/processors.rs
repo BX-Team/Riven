@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::forge::{InstallProfile, Processor, entry};
-use crate::{Dirs, Error, Event, Prepared, Report, Step, io, maven, net, os};
+use crate::loader::forge::{InstallProfile, Processor, entry};
+use crate::loader::maven;
+use crate::{Dirs, Error, Event, Prepared, Report, Step, io, net, os};
 
 /// Runs the installer's client processors once per installer: they patch the game jar into the libraries.
 pub async fn run(
@@ -61,7 +62,7 @@ fn variables(
     dirs: &Dirs,
     installer: &Path,
     scratch: &Path,
-    data: &BTreeMap<String, crate::forge::Sided>,
+    data: &BTreeMap<String, crate::loader::forge::Sided>,
     minecraft: &str,
 ) -> Result<BTreeMap<String, String>, Error> {
     let libraries = dirs.libraries();

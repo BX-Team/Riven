@@ -1,6 +1,6 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{AnyElement, Context, IntoElement, ParentElement as _, Styled as _, px};
-use riven_build::ship;
+use riven_build::release::ship;
 use riven_format::InstallSide;
 use riven_sync::update::Request;
 use rust_i18n::t;

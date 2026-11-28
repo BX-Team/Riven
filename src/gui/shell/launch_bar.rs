@@ -367,7 +367,10 @@ fn amount(stage: Stage, done: u64, total: u64) -> String {
 fn status(
     id: &str,
     phase: Option<Phase>,
-    (notice, crash): (Option<SharedString>, Option<riven_launch::crash::Diagnosis>),
+    (notice, crash): (
+        Option<SharedString>,
+        Option<riven_launch::instances::crash::Diagnosis>,
+    ),
     pack: Option<(String, Option<String>, Option<riven_format::Changes>)>,
     played: Option<String>,
     window: &mut Window,

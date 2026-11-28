@@ -1,18 +1,10 @@
 pub mod accounts;
-pub mod agent;
-pub mod crash;
 pub mod game;
+pub mod import;
 pub mod instances;
 pub mod java;
-pub mod launchers;
-pub mod logs;
 pub mod modpack;
-pub mod mods;
-pub mod own;
-pub mod prism;
 pub mod update;
-pub mod vault;
-pub mod worlds;
 
 use std::path::{Path, PathBuf};
 

@@ -6,7 +6,7 @@ use gpui::{
     MouseButton, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _,
     Styled as _, Subscription, WeakEntity, Window, div, img, px,
 };
-use riven_launch::worlds::{self, Backup, Difficulty, GameMode, World};
+use riven_launch::instances::worlds::{self, Backup, Difficulty, GameMode, World};
 use rust_i18n::t;
 
 use super::quick_play::{ServerRow, read_servers};

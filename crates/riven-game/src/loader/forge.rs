@@ -4,8 +4,9 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+use crate::loader::maven;
 use crate::version::{Library, VersionJson};
-use crate::{Dirs, Error, GameVersion, Loader, maven, net};
+use crate::{Dirs, Error, GameVersion, Loader, net};
 
 const FORGE_MAVEN: &str = "https://maven.minecraftforge.net/";
 const NEOFORGE_MAVEN: &str = "https://maven.neoforged.net/releases/";

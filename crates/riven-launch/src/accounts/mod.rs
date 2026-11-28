@@ -1,3 +1,5 @@
+pub mod vault;
+
 use std::path::PathBuf;
 
 use md5::{Digest, Md5};
@@ -6,7 +8,7 @@ use riven_game::Session;
 use serde::Deserialize;
 
 use crate::LaunchError;
-use crate::vault::Vault;
+use crate::accounts::vault::Vault;
 
 /// The "Riven Launcher" app registration in Microsoft Entra; a public client, so no secret.
 const CLIENT_ID: &str = "f22b4c7a-4c72-4023-a747-0bc776d22ac1";

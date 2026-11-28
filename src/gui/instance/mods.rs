@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use futures_util::{StreamExt as _, stream};
 use gpui::SharedString;
-use riven_launch::mods::{ContentFile, Details};
+use riven_launch::instances::mods::{ContentFile, Details};
 use riven_sources::{Cache, Known, Modrinth};
 
 const PARALLEL_ICONS: usize = 16;
@@ -138,20 +138,21 @@ pub fn scan_rows(game_dir: &Path, folder: &str) -> Vec<ModRow> {
         .flatten()
         .map(|s| s.files.into_keys().map(|p| p.as_str().to_owned()).collect())
         .unwrap_or_default();
-    let own: HashMap<String, (String, Option<String>)> = riven_launch::own::load(game_dir)
-        .inspect_err(|e| warn(e))
-        .unwrap_or_default()
-        .content
-        .into_iter()
-        .map(|e| {
-            let project = match e.source {
-                riven_format::Source::Modrinth { project, .. } => Some(project),
-                _ => None,
-            };
-            (e.file.path.as_str().to_owned(), (e.id, project))
-        })
-        .collect();
-    riven_launch::mods::scan(game_dir, folder)
+    let own: HashMap<String, (String, Option<String>)> =
+        riven_launch::instances::own::load(game_dir)
+            .inspect_err(|e| warn(e))
+            .unwrap_or_default()
+            .content
+            .into_iter()
+            .map(|e| {
+                let project = match e.source {
+                    riven_format::Source::Modrinth { project, .. } => Some(project),
+                    _ => None,
+                };
+                (e.file.path.as_str().to_owned(), (e.id, project))
+            })
+            .collect();
+    riven_launch::instances::mods::scan(game_dir, folder)
         .unwrap_or_else(|e| {
             warn(&e);
             vec![]
@@ -178,7 +179,7 @@ pub fn describe(
     progress: &(dyn Fn(usize, usize) + Sync),
 ) -> Vec<ModRow> {
     let files: Vec<ContentFile> = rows.iter().map(|r| r.file.clone()).collect();
-    let found = riven_launch::mods::details_cached(game_dir, &files, progress);
+    let found = riven_launch::instances::mods::details_cached(game_dir, &files, progress);
     for (row, details) in rows.iter_mut().zip(found) {
         let Some(details) = details else {
             continue;

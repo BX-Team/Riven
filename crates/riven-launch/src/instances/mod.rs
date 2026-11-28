@@ -1,3 +1,9 @@
+pub mod crash;
+pub mod logs;
+pub mod mods;
+pub mod own;
+pub mod worlds;
+
 use std::path::{Path, PathBuf};
 
 use riven_format::{Instance, LaunchOverrides, Loader};
@@ -198,7 +204,7 @@ impl Instances {
             if let Some(state) = riven_sync::install::load_state(dir)? {
                 keep.extend(state.files.into_values().map(|f| f.sha512));
             }
-            let own = crate::own::load(dir)?;
+            let own = crate::instances::own::load(dir)?;
             keep.extend(own.content.into_iter().filter_map(|e| e.file.hashes.sha512));
         }
         Ok(store.sweep(keep, dry_run)?)

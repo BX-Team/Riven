@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use crate::logs;
+use crate::instances::logs;
 
 /// Module names in stack frames that belong to the game, the loader or Java, never to a mod.
 const CORE: &[&str] = &[

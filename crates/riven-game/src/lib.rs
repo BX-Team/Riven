@@ -1,18 +1,17 @@
 pub mod java;
 
-mod fabric;
-mod forge;
 mod install;
 mod launch;
-mod maven;
+mod loader;
 mod mojang;
 mod net;
 mod os;
 mod process;
-mod processors;
 mod version;
 
 use std::path::{Path, PathBuf};
+
+use loader::{fabric, forge};
 
 pub use install::install;
 pub use launch::{Game, Launch, QuickPlay, Session, Window, launch, split_address};

@@ -66,7 +66,7 @@ impl ConfigsView {
     /// Lists the folders again; the first time the tab shows, and on request.
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         self.loaded = true;
-        self.locked = riven_launch::own::from_pack(&self.game_dir);
+        self.locked = riven_launch::instances::own::from_pack(&self.game_dir);
         let dir = self.game_dir.clone();
         cx.spawn(async move |this, cx| {
             let nodes = runtime::blocking(move || file_tree::scan(&dir, &TOPS))

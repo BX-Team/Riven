@@ -6,8 +6,8 @@ use std::time::Duration;
 use tokio::io::{AsyncBufReadExt as _, AsyncRead, BufReader};
 use tokio::sync::mpsc;
 
-use crate::forge::{Installer, Kind};
 use crate::install;
+use crate::loader::forge::{Installer, Kind};
 use crate::version::Features;
 use crate::{Dirs, Error, Prepared, io, os};
 
