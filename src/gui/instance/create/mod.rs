@@ -9,15 +9,16 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use crate::gui::widgets::markdown::Described;
+use crate::gui::widgets::modrinth::client;
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Subscription, UniformListScrollHandle, Window, div, img, px, relative,
+    Subscription, UniformListScrollHandle, Window, div, px, relative,
 };
 use gpui_base::input::{InputEvent, InputState};
 use riven_format::{LoaderKind, Release};
 use riven_launch::import::launchers::{Foreign, Launcher};
-use riven_sources::{Cache, Hit, Modrinth, Version};
+use riven_sources::{Hit, Modrinth, Version};
 use riven_sync::update::Request;
 use rust_i18n::t;
 use tokio::sync::mpsc;
@@ -25,7 +26,6 @@ use tokio::sync::mpsc;
 use super::mods;
 use crate::gui::common::meta::game_meta;
 use crate::gui::common::runtime;
-use crate::gui::common::sharp;
 use crate::gui::common::state::{AppState, Route};
 use crate::gui::widgets::dialog;
 use crate::gui::widgets::dialog::dialog_shell;
@@ -35,10 +35,6 @@ use moonglass::{Button, ButtonSize, IconName, Tabs, h_flex, icon, motion, v_flex
 
 const WIDTH: f32 = 1080.;
 const SIDE_WIDTH: f32 = 380.;
-const RESULTS: u32 = 40;
-const SEARCH_DELAY: Duration = Duration::from_millis(250);
-const PARALLEL_ICONS: usize = 8;
-const HIT_HEIGHT: f32 = 58.;
 
 const LOADERS: [Option<LoaderKind>; 5] = [
     None,
@@ -137,11 +133,7 @@ impl Drop for NewInstance {
 }
 
 fn modrinth() -> Modrinth {
-    let modrinth = Modrinth::new(riven_sources::client());
-    match mods::cache_dir() {
-        Some(dir) => modrinth.with_cache(Cache::new(dir.join("api"), Duration::from_secs(600))),
-        None => modrinth,
-    }
+    client(Duration::from_secs(600))
 }
 
 fn packs_dir() -> Result<PathBuf, String> {
@@ -433,27 +425,6 @@ fn side_panel(height: f32, cx: &App) -> gpui::Stateful<gpui::Div> {
         .pl(px(16.))
         .border_l_1()
         .border_color(cx.theme().colors.border)
-}
-
-fn logo(file: Option<&PathBuf>, size: f32, cx: &App) -> AnyElement {
-    let c = cx.theme().colors;
-    match file {
-        Some(path) => img(sharp::image(path.clone(), size))
-            .size(px(size))
-            .flex_none()
-            .rounded(px(size / 5.))
-            .into_any_element(),
-        None => div()
-            .size(px(size))
-            .flex_none()
-            .rounded(px(size / 5.))
-            .bg(c.sel)
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(icon(IconName::Package, c.muted))
-            .into_any_element(),
-    }
 }
 
 impl Render for NewInstance {

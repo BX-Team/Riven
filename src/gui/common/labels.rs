@@ -73,3 +73,19 @@ pub fn loader_or_vanilla(kind: Option<LoaderKind>) -> SharedString {
         Some(kind) => loader_display(kind).into(),
     }
 }
+
+/// A byte count in binary units: 1536 → "1.5 KB".
+pub fn human_size(bytes: u64) -> String {
+    const UNITS: [&str; 4] = ["B", "KB", "MB", "GB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1024. && unit + 1 < UNITS.len() {
+        value /= 1024.;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{bytes} B")
+    } else {
+        format!("{value:.1} {}", UNITS[unit])
+    }
+}

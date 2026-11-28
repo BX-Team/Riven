@@ -7,11 +7,12 @@ use riven_launch::import::launchers::{self, Foreign, Launcher};
 use rust_i18n::t;
 use tokio::sync::mpsc;
 
-use super::{HIT_HEIGHT, NewInstance, chips, logo, side_panel};
+use super::{NewInstance, chips, side_panel};
 use crate::gui::common::labels::loader_display;
 use crate::gui::common::state::{AppState, Route};
 use crate::gui::instance::mods;
 use crate::gui::widgets::dialog::field;
+use crate::gui::widgets::modrinth::{HIT_HEIGHT, logo};
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, IconName, TextField, h_flex, v_flex};
 

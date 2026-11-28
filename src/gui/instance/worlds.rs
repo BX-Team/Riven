@@ -10,6 +10,7 @@ use riven_launch::instances::worlds::{self, Backup, Difficulty, GameMode, World}
 use rust_i18n::t;
 
 use super::quick_play::{ServerRow, read_servers};
+use crate::gui::common::labels;
 use crate::gui::common::runtime;
 use crate::gui::common::session;
 use crate::gui::common::sharp;
@@ -248,14 +249,14 @@ impl WorldsView {
         let backups: Vec<&Backup> = self.rows.iter().flat_map(|r| &r.backups).collect();
         let mut parts = vec![
             t!("worlds.count", n = self.rows.len()).to_string(),
-            crate::gui::settings::human_size(size),
+            labels::human_size(size),
         ];
         if !backups.is_empty() {
             parts.push(
                 t!(
                     "worlds.backups_total",
                     n = backups.len(),
-                    size = crate::gui::settings::human_size(backups.iter().map(|b| b.size).sum())
+                    size = labels::human_size(backups.iter().map(|b| b.size).sum())
                 )
                 .to_string(),
             );
@@ -425,7 +426,7 @@ impl WorldsView {
         };
         let meta = [
             t!("worlds.played", time = time::since(world.last_played)).to_string(),
-            crate::gui::settings::human_size(world.size),
+            labels::human_size(world.size),
             last_backup,
         ]
         .join(" · ");
@@ -819,7 +820,7 @@ impl BackupsDialog {
                             .child(match asking {
                                 Some(Ask::Restore) => t!("worlds.restore_body").to_string(),
                                 Some(Ask::Delete) => t!("worlds.delete_backup_body").to_string(),
-                                None => crate::gui::settings::human_size(backup.size),
+                                None => labels::human_size(backup.size),
                             }),
                     ),
             );
@@ -971,7 +972,7 @@ impl Render for BackupsDialog {
             format!(
                 "{} · {}",
                 t!("worlds.backups", n = backups.len()),
-                crate::gui::settings::human_size(total)
+                labels::human_size(total)
             )
         };
         dialog::dialog_shell(

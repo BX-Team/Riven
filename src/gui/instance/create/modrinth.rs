@@ -14,25 +14,20 @@ use rust_i18n::t;
 use tokio::sync::mpsc;
 
 use super::{
-    Fetched, HIT_HEIGHT, NewInstance, PARALLEL_ICONS, Prepared, RESULTS, SEARCH_DELAY, SIDE_WIDTH,
-    fetch_icon_png, logo, modrinth, prepare_mrpack, side_panel,
+    Fetched, NewInstance, Prepared, SIDE_WIDTH, fetch_icon_png, modrinth, prepare_mrpack,
+    side_panel,
 };
 use crate::gui::common::runtime;
 use crate::gui::common::time;
 use crate::gui::instance::mods;
 use crate::gui::widgets::dialog::field;
+use crate::gui::widgets::modrinth::{
+    HIT_HEIGHT, PARALLEL_ICONS, RESULTS, SEARCH_DELAY, compact, logo,
+};
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     Button, Dropdown, IconName, MenuItem, TextField, h_flex, icon, motion, scrollbar, v_flex,
 };
-
-fn compact(n: u64) -> String {
-    match n {
-        0..1_000 => n.to_string(),
-        1_000..1_000_000 => format!("{:.1}k", n as f32 / 1e3),
-        _ => format!("{:.1}M", n as f32 / 1e6),
-    }
-}
 
 fn pretty_loader(name: &str) -> String {
     match name {
