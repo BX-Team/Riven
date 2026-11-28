@@ -2,9 +2,9 @@ use std::time::Duration;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Anchor, Animation, AnimationExt as _, AnyElement, App, Entity, InteractiveElement as _,
-    IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Window, div, ease_in_out, px, relative,
+    Anchor, Animation, AnimationExt as _, AnyElement, App, AppContext as _, Context, Entity,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, div, ease_in_out, px, relative,
 };
 use gpui_base::Popover;
 
@@ -40,16 +40,80 @@ pub fn selected_account(st: &AppState) -> Option<Account> {
         .cloned()
 }
 
-/// Starts an instance with the selected account, or asks for one when there is none.
+/// Starts an instance with the selected account, or asks for one when there is none;
+/// a newer pack release found earlier is offered first.
 pub fn launch(id: &str, quick_play: Option<QuickPlay>, window: &mut Window, cx: &mut App) {
     let state = AppState::global(cx);
     let st = state.read(cx);
     if st.sessions.get(id).is_some_and(Session::busy) {
         return;
     }
-    match selected_account(st) {
-        Some(account) => state.update(cx, |s, cx| s.play(id, account, quick_play, cx)),
-        None => offline::open_add_offline(window, cx),
+    let Some(account) = selected_account(st) else {
+        return offline::open_add_offline(window, cx);
+    };
+    let Some(version) = st.pack_updates.get(id).map(|u| u.version().to_owned()) else {
+        return state.update(cx, |s, cx| s.play(id, account, quick_play, false, cx));
+    };
+    let name = st
+        .instance(id)
+        .map_or_else(|| id.to_owned(), |i| i.name.clone());
+    let prompt = cx.new(|_| UpdatePrompt {
+        id: id.to_owned(),
+        name,
+        version,
+        account,
+        quick_play,
+    });
+    dialog::open(prompt.into(), 420., cx);
+}
+
+/// Before a launch: update the pack to the release found, or play the installed one.
+struct UpdatePrompt {
+    id: String,
+    name: String,
+    version: String,
+    account: Account,
+    quick_play: Option<QuickPlay>,
+}
+
+impl Render for UpdatePrompt {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let start = |update: bool| {
+            let (id, account, quick_play) = (
+                self.id.clone(),
+                self.account.clone(),
+                self.quick_play.clone(),
+            );
+            move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
+                AppState::global(cx).update(cx, |s, cx| {
+                    s.close_modal(cx);
+                    let (account, quick_play) = (account.clone(), quick_play.clone());
+                    if update {
+                        s.update_and_play(&id, account, quick_play, cx);
+                    } else {
+                        s.play(&id, account, quick_play, true, cx);
+                    }
+                });
+            }
+        };
+        dialog::dialog_shell(
+            t!("launch.update_title", version = self.version),
+            t!("launch.update_body", name = self.name),
+            div(),
+            vec![
+                Button::new("play-without-update")
+                    .outline()
+                    .size(ButtonSize::Md)
+                    .label(t!("launch.update_skip"))
+                    .on_click(start(false)),
+                Button::new("update-and-play")
+                    .primary()
+                    .size(ButtonSize::Md)
+                    .label(t!("launch.update_apply"))
+                    .on_click(start(true)),
+            ],
+            cx,
+        )
     }
 }
 
@@ -210,7 +274,7 @@ pub fn progress_card(id: &str, window: &mut Window, cx: &mut App) -> Option<AnyE
 /// What the files a stage fetches are for; only pack stages bring content.
 fn install_hint(stage: Stage) -> String {
     match stage {
-        Stage::Pack | Stage::Convert | Stage::PackDownload | Stage::PackInstall => {
+        Stage::Pack | Stage::Convert | Stage::Backup | Stage::PackDownload | Stage::PackInstall => {
             t!("launch.first_install_hint")
         }
         _ => t!("launch.game_files_hint"),
@@ -450,7 +514,7 @@ pub fn render(
     };
     let pack = st.packs.get(id).cloned();
     let changes = st.pack_changes.get(id).cloned();
-    let newer = st.modpack_updates.get(id).map(|v| v.number.clone());
+    let newer = st.pack_updates.get(id).map(|v| v.version().to_owned());
     let account = selected_account(st);
     let session = st.sessions.get(id);
     let phase = session
@@ -557,7 +621,7 @@ pub fn render(
                             .icon(IconName::Refresh)
                             .label(t!("launch.update_pack"))
                             .on_click(move |_, _, cx| {
-                                state.update(cx, |s, cx| s.update_modpack(&id, cx))
+                                state.update(cx, |s, cx| s.update_pack(&id, cx))
                             }),
                     )
                 })

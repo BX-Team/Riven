@@ -69,6 +69,8 @@ pub struct Launch {
     pub window: Window,
     /// Commands the game starts through, such as `gamemoderun`; empty starts Java directly.
     pub wrapper: Vec<String>,
+    /// Environment variables set for the game on top of the launcher's.
+    pub env: Vec<(String, String)>,
     pub launcher_name: String,
     pub launcher_version: String,
     pub quick_play: Option<QuickPlay>,
@@ -108,6 +110,7 @@ pub fn launch(dirs: &Dirs, prepared: &Prepared, launch: &Launch) -> Result<Game,
         .args(prefix)
         .args(args)
         .current_dir(&launch.game_dir)
+        .envs(launch.env.iter().map(|(k, v)| (k, v)))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -480,6 +483,7 @@ mod tests {
                 fullscreen: false,
             },
             wrapper: vec![],
+            env: vec![],
             launcher_name: "riven".into(),
             launcher_version: "1.0".into(),
             quick_play: None,

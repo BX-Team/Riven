@@ -2,7 +2,7 @@ use std::sync::OnceLock;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
+    App, AppContext as _, Context, Entity, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
     Subscription, UniformListScrollHandle, Window, div, px, relative, uniform_list,
 };
@@ -12,21 +12,20 @@ use rust_i18n::t;
 use crate::gui::common::state::AppState;
 use crate::gui::widgets::dialog;
 use moonglass::theme::ActiveTheme as _;
-use moonglass::{Button, ButtonSize, IconName, TextField, W_SEMIBOLD, h_flex, scrollbar, v_flex};
+use moonglass::{Button, IconName, TextField, Tone, chip, h_flex, scrollbar, v_flex};
 
-const LIST_WIDTH: f32 = 280.;
-/// Room on the list's right for its scrollbar.
-const GUTTER: f32 = 14.;
-const HEIGHT: f32 = 440.;
+const WIDTH: f32 = 860.;
+const HEIGHT: f32 = 580.;
+const LIST_WIDTH: f32 = 300.;
 const ROW_HEIGHT: f32 = 30.;
-const LICENSE_WIDTH: f32 = 72.;
+/// How many license families get a filter of their own next to "All".
+const FAMILY_CHIPS: usize = 4;
 
 /// A license text and the components shipped under it, from `scripts/licenses.sh`.
 struct License {
     id: String,
     name: String,
-    /// Paragraphs with the hard line breaks of the license file joined, so the text wraps.
-    paragraphs: Vec<String>,
+    text: String,
 }
 
 /// One component and the license it ships under.
@@ -58,10 +57,11 @@ fn catalog() -> &'static Catalog {
                     });
                 }
             }
+            let text = field("text");
             licenses.push(License {
                 id: field("id"),
                 name: field("name"),
-                paragraphs: paragraphs(&field("text")),
+                text,
             });
         }
         components.sort_by_key(|c| c.name.to_lowercase());
@@ -72,12 +72,9 @@ fn catalog() -> &'static Catalog {
     })
 }
 
-fn paragraphs(text: &str) -> Vec<String> {
-    text.replace("\r\n", "\n")
-        .split("\n\n")
-        .map(|p| p.lines().map(str::trim).collect::<Vec<_>>().join(" "))
-        .filter(|p| !p.is_empty())
-        .collect()
+/// How many different license texts the components ship under.
+fn texts() -> usize {
+    catalog().licenses.len()
 }
 
 /// How many open-source components the build ships with; one under two licenses counts once.
@@ -90,16 +87,46 @@ pub fn count() -> usize {
     names.len()
 }
 
+/// The family a license id belongs to: `Apache-2.0` and `Apache-1.1` are both Apache.
+fn family(id: &str) -> &str {
+    id.split('-').next().unwrap_or(id)
+}
+
+/// The license families most components ship under, most common first.
+fn families() -> &'static [SharedString] {
+    static FAMILIES: OnceLock<Vec<SharedString>> = OnceLock::new();
+    FAMILIES.get_or_init(|| {
+        let c = catalog();
+        let mut counts: Vec<(&str, usize)> = Vec::new();
+        for comp in &c.components {
+            let f = family(&c.licenses[comp.license].id);
+            match counts.iter_mut().find(|(name, _)| *name == f) {
+                Some((_, n)) => *n += 1,
+                None => counts.push((f, 1)),
+            }
+        }
+        counts.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        counts
+            .into_iter()
+            .take(FAMILY_CHIPS)
+            .map(|(f, _)| SharedString::from(f.to_owned()))
+            .collect()
+    })
+}
+
 pub fn open(window: &mut Window, cx: &mut App) {
     let view = cx.new(|cx| LicensesDialog::new(window, cx));
-    dialog::open(view.into(), 820., cx);
+    dialog::open(view.into(), WIDTH, cx);
 }
 
 /// Every component with its license: a searchable list, and the selected one's text.
 pub struct LicensesDialog {
     search: Entity<InputState>,
-    /// Indexes into the catalog's components that match the search.
+    /// Indexes into the catalog's components that match the search and the family.
     shown: Vec<usize>,
+    query: String,
+    /// The license family filter; none shows every license.
+    family: Option<SharedString>,
     selected: Option<usize>,
     scroll: UniformListScrollHandle,
     text_scroll: gpui::ScrollHandle,
@@ -113,33 +140,40 @@ impl LicensesDialog {
         search.update(cx, |s, cx| s.focus(window, cx));
         let _search = cx.subscribe(&search, |this, input, event, cx| {
             if let InputEvent::Change = event {
-                let filter = input.read(cx).value().to_lowercase();
-                this.filter(&filter);
+                this.query = input.read(cx).value().to_lowercase();
+                this.filter();
                 cx.notify();
             }
         });
         let mut this = Self {
             search,
             shown: Vec::new(),
-            selected: None,
+            query: String::new(),
+            family: None,
+            selected: (!catalog().components.is_empty()).then_some(0),
             scroll: UniformListScrollHandle::new(),
             text_scroll: gpui::ScrollHandle::new(),
             _search,
         };
-        this.filter("");
+        this.filter();
         this
     }
 
-    fn filter(&mut self, filter: &str) {
+    fn filter(&mut self) {
         let c = catalog();
+        let query = self.query.as_str();
         self.shown = c
             .components
             .iter()
             .enumerate()
             .filter(|(_, comp)| {
-                filter.is_empty()
-                    || comp.name.to_lowercase().contains(filter)
-                    || c.licenses[comp.license].id.to_lowercase().contains(filter)
+                let id = &c.licenses[comp.license].id;
+                self.family
+                    .as_ref()
+                    .is_none_or(|f| family(id) == f.as_ref())
+                    && (query.is_empty()
+                        || comp.name.to_lowercase().contains(query)
+                        || id.to_lowercase().contains(query))
             })
             .map(|(i, _)| i)
             .collect();
@@ -161,11 +195,17 @@ impl LicensesDialog {
                 .cursor_pointer()
                 .when(selected, |r| r.bg(c.sel))
                 .when(!selected, |r| r.hover(|r| r.bg(c.row)))
-                .child(div().flex_1().min_w_0().truncate().child(comp.name.clone()))
                 .child(
                     div()
                         .flex_none()
-                        .w(px(LICENSE_WIDTH))
+                        .font_family(cx.theme().mono.clone())
+                        .text_size(px(12.))
+                        .child(comp.name.clone()),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
                         .text_right()
                         .truncate()
                         .text_size(px(11.))
@@ -196,37 +236,48 @@ impl LicensesDialog {
         let catalog = catalog();
         let comp = &catalog.components[at];
         let license = &catalog.licenses[comp.license];
-        div()
-            .relative()
+        let mono = cx.theme().mono.clone();
+        v_flex()
             .size_full()
             .child(
-                v_flex()
-                    .id("license-text")
-                    .size_full()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.text_scroll)
-                    .pr(px(12.))
+                h_flex()
+                    .flex_wrap()
                     .gap(px(10.))
+                    .px(px(18.))
+                    .py(px(14.))
+                    .border_b_1()
+                    .border_color(c.border)
                     .child(
-                        v_flex()
-                            .gap(px(2.))
-                            .child(
-                                div()
-                                    .font_weight(W_SEMIBOLD)
-                                    .text_size(px(14.))
-                                    .child(comp.name.clone()),
-                            )
-                            .child(div().text_color(c.muted).child(license.name.clone())),
-                    )
-                    .children(license.paragraphs.iter().map(|p| {
                         div()
-                            .text_size(px(12.))
-                            .line_height(relative(1.5))
-                            .text_color(c.text2)
-                            .child(p.clone())
-                    })),
+                            .font_family(mono.clone())
+                            .text_size(px(15.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(comp.name.clone()),
+                    )
+                    .child(chip(license.id.clone(), Tone::Accent, cx))
+                    .child(div().text_color(c.muted).child(license.name.clone())),
             )
-            .child(scrollbar(&self.text_scroll))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(
+                        div()
+                            .id("license-text")
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.text_scroll)
+                            .px(px(18.))
+                            .py(px(14.))
+                            .font_family(mono)
+                            .text_size(px(11.5))
+                            .line_height(relative(1.6))
+                            .text_color(c.text2)
+                            .child(license.text.trim().to_owned()),
+                    )
+                    .child(scrollbar(&self.text_scroll)),
+            )
             .into_any_element()
     }
 }
@@ -234,24 +285,63 @@ impl LicensesDialog {
 impl Render for LicensesDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = cx.theme().colors;
+        let filters = std::iter::once((None, SharedString::from(t!("licenses.all"))))
+            .chain(families().iter().map(|f| (Some(f.clone()), f.clone())));
+        let chips = h_flex()
+            .flex_wrap()
+            .gap(px(4.))
+            .children(filters.enumerate().map(|(i, (family, label))| {
+                let on = self.family == family;
+                div()
+                    .id(("license-family", i))
+                    .h(px(24.))
+                    .px(px(8.))
+                    .flex()
+                    .items_center()
+                    .rounded(px(6.))
+                    .border_1()
+                    .text_size(px(11.))
+                    .cursor_pointer()
+                    .map(|d| {
+                        if on {
+                            d.bg(c.sel).border_color(super::edge(cx)).text_color(c.text)
+                        } else {
+                            d.border_color(c.border).text_color(c.muted)
+                        }
+                    })
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.family = family.clone();
+                        this.filter();
+                        cx.notify();
+                    }))
+            }));
         let list = v_flex()
-            .w(px(LIST_WIDTH + GUTTER))
+            .w(px(LIST_WIDTH))
             .flex_none()
             .h_full()
-            .gap(px(8.))
+            .border_r_1()
+            .border_color(c.border)
             .child(
-                div().mr(px(GUTTER)).child(
-                    TextField::new(&self.search)
-                        .leading(IconName::Search)
-                        .clearable(),
-                ),
+                v_flex()
+                    .gap(px(8.))
+                    .px(px(12.))
+                    .py(px(10.))
+                    .border_b_1()
+                    .border_color(c.border)
+                    .child(
+                        TextField::new(&self.search)
+                            .leading(IconName::Search)
+                            .clearable(),
+                    )
+                    .child(chips),
             )
             .child(
                 div()
                     .relative()
                     .flex_1()
                     .min_h_0()
-                    .pr(px(GUTTER))
+                    .p(px(6.))
                     .child(
                         uniform_list(
                             "components",
@@ -267,30 +357,50 @@ impl Render for LicensesDialog {
                     )
                     .child(scrollbar(&self.scroll)),
             );
-        let body = h_flex().h(px(HEIGHT)).items_start().child(list).child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .pl(px(16.))
-                .border_l_1()
-                .border_color(c.border)
-                .child(self.render_text(cx)),
-        );
-        dialog::dialog_shell(
-            t!("licenses.title"),
-            t!("licenses.description", n = count()),
-            body,
-            vec![
+        let header = h_flex()
+            .gap(px(12.))
+            .px(px(18.))
+            .py(px(14.))
+            .border_b_1()
+            .border_color(c.border)
+            .child(
+                v_flex()
+                    .flex_1()
+                    .child(
+                        div()
+                            .text_size(px(15.))
+                            .font_weight(FontWeight::BOLD)
+                            .child(t!("licenses.title").to_string()),
+                    )
+                    .child(
+                        div()
+                            .mt(px(2.))
+                            .text_size(px(12.))
+                            .text_color(c.muted)
+                            .child(t!("licenses.counts", n = count(), texts = texts()).to_string()),
+                    ),
+            )
+            .child(
                 Button::new("close-licenses")
-                    .outline()
-                    .size(ButtonSize::Md)
-                    .label(t!("common.close"))
+                    .ghost()
+                    .icon(IconName::Close)
+                    .tooltip(t!("common.close"))
                     .on_click(|_, _, cx| {
                         AppState::global(cx).update(cx, |s, cx| s.close_modal(cx))
                     }),
-            ],
-            cx,
-        )
+            );
+        v_flex()
+            .h(px(HEIGHT))
+            .overflow_hidden()
+            .child(header)
+            .child(
+                h_flex().flex_1().min_h_0().items_start().child(list).child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .child(self.render_text(cx)),
+                ),
+            )
     }
 }

@@ -30,6 +30,8 @@ pub enum Stage {
     Pack,
     /// Turning a Modrinth modpack into a pack release.
     Convert,
+    /// Zipping the instance's worlds before the pack update changes them.
+    Backup,
     /// Fetching the pack's changed files; amounts count files.
     PackDownload,
     /// Swapping the fetched files into the game directory; amounts count files.
@@ -156,18 +158,22 @@ pub fn opens_worlds(minecraft: &str) -> Option<bool> {
     riven_game::quick_play(&riven_game::Dirs::new(data_dir().ok()?), minecraft)
 }
 
-/// What the game starts through: `gamemoderun mangohud java …`; Linux only, as the tools are.
+/// What the game starts through: `gamemoderun mangohud <wrapper> java …`; the two tools are Linux only.
 fn wrapper(commands: &LaunchCommands) -> Vec<String> {
-    if !cfg!(target_os = "linux") {
-        return Vec::new();
-    }
+    let linux = cfg!(target_os = "linux");
     [
-        ("gamemoderun", commands.gamemode),
-        ("mangohud", commands.mangohud),
+        ("gamemoderun", linux && commands.gamemode),
+        ("mangohud", linux && commands.mangohud),
     ]
     .into_iter()
     .filter(|(_, on)| *on)
     .map(|(cmd, _)| cmd.to_owned())
+    .chain(
+        commands
+            .wrapper
+            .iter()
+            .flat_map(|w| w.split_whitespace().map(str::to_owned)),
+    )
     .collect()
 }
 
@@ -207,6 +213,7 @@ async fn update_pack(
     store: &Instances,
     id: &str,
     instance: &mut Instance,
+    backup_worlds: Option<usize>,
     report: &Report,
 ) -> Result<(), LaunchError> {
     let game_dir = store.game_dir(id);
@@ -236,7 +243,26 @@ async fn update_pack(
             return Ok(());
         }
     };
-    apply(store, id, instance, *pending, report).await
+    apply(store, id, instance, *pending, backup_worlds, report).await
+}
+
+/// The release a pack instance's channel would update it to, without applying it.
+pub async fn pack_update(store: &Instances, id: &str) -> Result<Option<String>, LaunchError> {
+    let game_dir = store.game_dir(id);
+    if install::load_state(&game_dir)?.is_none() {
+        return Ok(None);
+    }
+    let files = riven_sync::Store::default_location().ok_or(LaunchError::NoDir("data"))?;
+    let request = Request {
+        skip: crate::instances::own::pack_skips(&game_dir)?,
+        ..Request::default()
+    };
+    Ok(
+        match update::check(&files, &riven_sources::client(), &game_dir, &request).await? {
+            Check::Ready(pending) => Some(pending.release.version),
+            Check::UpToDate { .. } => None,
+        },
+    )
 }
 
 async fn apply(
@@ -244,6 +270,7 @@ async fn apply(
     id: &str,
     instance: &mut Instance,
     pending: Pending,
+    backup_worlds: Option<usize>,
     report: &Report,
 ) -> Result<(), LaunchError> {
     let files = riven_sync::Store::default_location().ok_or(LaunchError::NoDir("data"))?;
@@ -268,6 +295,18 @@ async fn apply(
     };
     let game_dir = store.game_dir(id);
     let before = install::load_state(&game_dir)?.map(|s| s.version);
+    if let Some(keep) = backup_worlds.filter(|_| before.is_some()) {
+        report(Progress::Stage(Stage::Backup));
+        let (instance_dir, game) = (store.dir(id), game_dir.clone());
+        tokio::task::spawn_blocking(move || {
+            crate::instances::worlds::backup_before_update(&instance_dir, &game, keep)
+        })
+        .await
+        .map_err(|e| LaunchError::Io {
+            path: game_dir.clone(),
+            source: std::io::Error::other(e),
+        })??;
+    }
     let icon = pending.icon(&files, &http).await;
     let state = pending.apply(&files, &http, &game_dir, &progress).await?;
     if let Some(png) = icon.and_then(|p| std::fs::read(p).ok())
@@ -293,11 +332,13 @@ async fn apply(
     Ok(())
 }
 
-/// Installs a pack into a fresh instance, which takes the pack's Minecraft and loader.
+/// Installs a pack into an instance, which takes the pack's Minecraft and loader;
+/// `backup_worlds` zips its worlds first, keeping that many copies, when this updates an installed pack.
 pub async fn install_pack(
     store: &Instances,
     id: &str,
     mut request: Request,
+    backup_worlds: Option<usize>,
     report: impl Fn(Progress) + Send + Sync + 'static,
 ) -> Result<(), LaunchError> {
     let report: Report = Arc::new(report);
@@ -309,7 +350,9 @@ pub async fn install_pack(
     let files = riven_sync::Store::default_location().ok_or(LaunchError::NoDir("data"))?;
     let http = riven_sources::client();
     match update::check(&files, &http, &game_dir, &request).await? {
-        Check::Ready(pending) => apply(store, id, &mut instance, *pending, &report).await,
+        Check::Ready(pending) => {
+            apply(store, id, &mut instance, *pending, backup_worlds, &report).await
+        }
         Check::UpToDate { .. } => Ok(()),
     }
 }
@@ -330,17 +373,34 @@ pub fn adopt_release(
     store.save(id, instance)
 }
 
+/// How one launch starts beyond the instance's settings.
+#[derive(Debug, Default)]
+pub struct Start {
+    /// Opens a world or joins a server right away.
+    pub quick_play: Option<QuickPlay>,
+    /// Brings Riven's LAN worlds and skins into the game.
+    pub agent: Option<Agent>,
+    /// Plays the installed pack release even when its channel has a newer one.
+    pub skip_update: bool,
+    /// Zips the worlds before a pack update, keeping this many copies of each.
+    pub backup_worlds: Option<usize>,
+}
+
 /// Updates a pack instance, installs what the game needs, starts it and reports until it exits.
-/// `quick_play` opens a world or joins a server right away; `agent` brings Riven's LAN worlds and skins into the game.
 pub async fn play(
     store: &Instances,
     id: &str,
     account: &Account,
     defaults: &LaunchSettings,
-    quick_play: Option<QuickPlay>,
-    agent: Option<Agent>,
+    start: Start,
     report: impl Fn(Progress) + Send + Sync + 'static,
 ) -> Result<(), LaunchError> {
+    let Start {
+        quick_play,
+        agent,
+        skip_update,
+        backup_worlds,
+    } = start;
     let report: Report = Arc::new(report);
     let mut instance = store.load(id)?;
     if account.kind == AccountKind::Microsoft {
@@ -365,7 +425,9 @@ pub async fn play(
         },
         None => vec![],
     };
-    update_pack(store, id, &mut instance, &report).await?;
+    if !skip_update {
+        update_pack(store, id, &mut instance, backup_worlds, &report).await?;
+    }
 
     let settings = instance.overrides.resolve(defaults);
     let game_dir = store.game_dir(id);
@@ -431,6 +493,12 @@ pub async fn play(
             fullscreen: settings.window.fullscreen,
         },
         wrapper: wrapper(&settings.commands),
+        env: settings
+            .commands
+            .env
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect(),
         launcher_name: "riven".into(),
         launcher_version: env!("CARGO_PKG_VERSION").into(),
         quick_play: match quick_play {

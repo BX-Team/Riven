@@ -45,12 +45,16 @@ pub struct AppState {
     pub sessions: HashMap<String, Session>,
     /// Bumped when an install or update changed an instance's files, so open views read them again.
     pub revisions: HashMap<String, u64>,
-    /// Newer Modrinth versions of the modpacks instances were installed from, by instance id.
-    pub modpack_updates: HashMap<String, riven_launch::modpack::Newer>,
+    /// Newer releases of the packs instances were installed from, by instance id.
+    pub pack_updates: HashMap<String, super::session::PackUpdate>,
+    /// The launcher's main window, which a running game minimizes and a crash brings back.
+    pub main_window: Option<gpui::AnyWindowHandle>,
     /// `(read, to read)` while an instance's content files are hashed, by instance id.
     pub scans: HashMap<String, (usize, usize)>,
     pub ticking: bool,
     pub update: updater::Update,
+    /// When GitHub last answered an update check, and whether the player asked for it.
+    pub update_checked: Option<(std::time::SystemTime, bool)>,
     /// An instance whose view should switch to its Worlds tab; the view clears it.
     pub show_worlds: Option<String>,
 }
@@ -206,10 +210,12 @@ impl AppState {
             context_menu: None,
             sessions: HashMap::new(),
             scans: HashMap::new(),
-            modpack_updates: HashMap::new(),
+            pack_updates: HashMap::new(),
+            main_window: None,
             revisions: HashMap::new(),
             ticking: false,
             update: Default::default(),
+            update_checked: None,
             show_worlds: None,
         }
     }

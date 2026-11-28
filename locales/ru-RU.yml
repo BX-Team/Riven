@@ -194,6 +194,10 @@ launch:
   pack_current: Пак актуален
   pack_newer: "Доступна %{version}"
   update_pack: Обновить
+  update_title: "Доступна версия %{version}"
+  update_body: "Пак «%{name}» можно обновить перед запуском."
+  update_skip: Играть без обновления
+  update_apply: Обновить
   cancel: Отменить
   cancelled: Отменено
   cancelled_launch: "Запуск «%{name}» отменён"
@@ -213,6 +217,7 @@ launch:
     sign_in: Вход в аккаунт Microsoft
     pack: Проверка обновлений пака
     convert: Подготовка пака с Modrinth
+    backup: Копирую миры
     pack_download: Скачивание файлов пака
     pack_install: Установка файлов пака
     metadata: Получение данных о версии
@@ -267,13 +272,13 @@ accounts:
   active: Активный
   use: Выбрать
 bxid:
-  sound: Звук лаунчера
-  sound_hint: Короткий звук при запросах в друзья и приглашениях; молчит в режиме «Не беспокоить»
+  sound: "Звук приглашений"
+  sound_hint: "Запросы в друзья и приглашения; молчит в «Не беспокоить»"
   sound_test: Проиграть звук
   skins: Скины BX ID в игре
-  skins_hint: Игроки Riven видят скины друг друга, а офлайн-аккаунты могут зайти в LAN-мир друга. Со следующего запуска игры
+  skins_hint: "Игроки Riven видят скины друг друга, офлайн-аккаунты могут зайти в LAN-мир друга"
   enabled: Друзья и совместная игра
-  enabled_hint: Вход в BX ID, друзья, статус в сети и общие миры. Если выключить, Riven ни к чему из этого не подключается и просто запускает игру
+  enabled_hint: "Вход в BX ID, статус в сети и общие миры. Если выключить, Riven просто запускает игру"
   sign_in: Войти через BX ID
   sign_out: Выйти
   hint: Проверьте, что на bxteam.org показан тот же код, и подтвердите вход там.
@@ -289,6 +294,8 @@ bxid:
     offline: Нет связи
     offline_hint: Не удаётся связаться с BX Team. Проверьте интернет и попробуйте снова.
     other: Не удалось войти
+  off_note: "BX ID выключен: вход, друзья, скины и приглашения скрыты. Аккаунты Minecraft работают как обычно."
+  profile: "Профиль"
 friends:
   access:
     title: Кто может зайти в мир
@@ -380,7 +387,13 @@ skin:
   bad_size: "Скин бывает 64×64 или 64×32 пикселя, а не %{w}×%{h}"
   no_dir: У Riven нет папки данных, чтобы хранить скины
 settings:
-  general: Общие
+  general: Основное
+  game: Игра
+  accounts: Аккаунты
+  bxid: BX ID
+  storage: Хранилище
+  about: О программе
+  back: Библиотека
   language: Язык
   system: Как в системе
   theme_mode: Оформление
@@ -388,31 +401,82 @@ settings:
   theme_dark: Тёмное
   dark_theme: Тёмная тема
   light_theme: Светлая тема
-  java: Java и память
-  java_path: Исполняемый файл Java
-  java_path_hint: Найденные на компьютере Java; «Автоматически» скачивает ту, что нужна версии Minecraft
+  animations: Анимации
+  animations_hint: Плавные наведения, переключатели и появление панелей
+  while_playing: Во время игры
+  launcher_window: Окно лаунчера
+  launcher_window_hint: Если игра упадёт, окно вернётся само
+  window_keep: Оставить
+  window_minimize: Свернуть
+  developer_mode: Режим разработчика
+  developer_mode_hint: Проекты паков, релизы и Git
+  java_path: Версия Java
   jvm_args: Аргументы JVM
+  jvm_args_hint: "через пробел"
+  remove_java: Удалить
   memory: Память
   memory_min: Минимум
   memory_max: Максимум
   window: Окно игры
   window_width: Ширина
   window_height: Высота
-  window_fullscreen: Запускать в полноэкранном режиме
-  advanced: Расширенные
-  developer_mode: Режим разработчика
-  developer_mode_hint: Показывает раздел разработки — проекты паков, релизы и Git
-  back: Библиотека
-  launch: Запуск
-  accounts: Аккаунты
-  folders: Каталоги
-  about: О программе
-  theme_mode_hint: "«Системная» следует светлому или тёмному режиму ОС"
-  animations: Анимации
-  animations_hint: Плавные наведения, переключатели и появление панелей
-  jvm_args_hint: Добавляются к каждому запуску, через пробел
-  pre_launch_hint: "Команда оболочки (sh, на Windows — cmd) в папке игры, с переменными INST_ID и INST_MC_DIR. Запуск ждёт её; ошибка останавливает запуск"
-  post_exit_hint: "Выполняется так же после выхода из игры; её ошибка только пишется в лог"
+  window_fullscreen: Полноэкранный режим
+  wrapper: Обёртка
+  env: Переменные окружения
+  accounts_title: Аккаунты Minecraft
+  game_description: Значения по умолчанию для всех инстансов. Любую группу инстанс может переопределить в своих настройках.
+  accounts_description: С какого аккаунта запускается игра. BX ID и друзья — на соседней странице.
+  bxid_description: "Друзья, совместная игра и скины."
+  search: Поиск настроек
+  found: "Найдено: %{n}"
+  nothing_found: Ничего не нашлось
+  off: выкл
+  restore_after_exit: Вернуть после выхода из игры
+  window_size: Размер окна
+  window_custom: Свой
+  pre_launch_example: например, ./sync-config.sh
+  wrapper_example: "например, mangohud gamemoderun"
+  post_exit_example: например, ./backup.sh
+  env_name: ИМЯ
+  env_value: значение
+  env_add: Добавить
+  env_remove: Удалить
+  data_folder: Папка данных Riven
+  used: Занято
+  appearance: "Внешний вид"
+  launcher: "Лаунчер"
+  discord: "Статус в Discord"
+  theme_names: "Тема: Graphite, Night, Moss, Ember, Day, Paper"
+  whats_new: "Что нового"
+  discord_search: "Статус в Discord (Rich Presence)"
+  memory_search: "Память (RAM)"
+  java_custom_search: "Путь к Java"
+  downloaded_java_search: "Скачанные Java (удалить)"
+  tools_search: "MangoHud, GameMode — через обёртку"
+  wrapper_search: "Обёртка (prime-run)"
+  clear_cache_search: "Очистить кэш"
+  clear_logs_search: "Очистить логи"
+  dark_theme_hint: "Тёмная тема — если в системе тёмный режим"
+  light_theme_hint: "Светлая тема — если в системе светлый режим"
+  discord_show: "Показывать, во что я играю"
+  discord_show_hint: "Нужен запущенный Discord на этом компьютере"
+  discord_pack: "Название пака"
+  discord_pack_hint: "Вместо просто «Minecraft»"
+  discord_version: "Версия и загрузчик"
+  discord_version_hint: "Например, 1.21.4 · Fabric"
+  discord_place: "Где играю"
+  discord_place_hint: "Одиночный мир или адрес сервера"
+  discord_address: "[адрес]"
+  discord_preview: "Так увидят друзья"
+  discord_playing: "Играет в"
+  discord_pack_example: "[Название пака]"
+  memory_for_game: "максимум для игры"
+  memory_left: "Системе остаётся"
+  memory_ram: "%{amount} ОЗУ"
+  memory_warn: "Больше половины ОЗУ: системе и браузеру может не хватить"
+  java_own: "Скачана Riven · %{size}"
+  window_full: "Во весь экран"
+  step_game: "Игра"
 new_instance:
   drop: Отпустите, чтобы установить пак
   title: Новый инстанс
@@ -518,27 +582,32 @@ instance_settings:
   pack_applying: Обновляю пак…
   java_runtime: Версия Java
 tweaks:
-  title: Твики
   mangohud: MangoHud
-  mangohud_hint: Оверлей с FPS, нагрузкой и температурами поверх игры
   gamemode: GameMode
-  gamemode_hint: Feral GameMode переключает систему в игровой режим, пока идёт игра
-  missing: "Не найдено: установите %{command} через пакетный менеджер"
 folders:
   instances: Инстансы
   store: Хранилище файлов
   cache: Кэш
   config: Настройки
-  instances_hint: "Папки игры: моды, миры, конфиги"
-  store_hint: Скачанные файлы паков, общие для всех инстансов
+  instances_hint: Моды, миры, конфиги
+  store_hint: Файлы паков
   runtime: Java и файлы игры
-  runtime_hint: Java, библиотеки и ресурсы Minecraft, общие для всех инстансов
-  cache_hint: Ответы Modrinth и иконки; можно очистить
-  config_hint: Настройки лаунчера и аккаунты
+  runtime_hint: Java, библиотеки, ресурсы
+  cache_hint: Ответы Modrinth, иконки
+  config_hint: Настройки и аккаунты
   open: Открыть
   clear: Очистить
   sweep: Почистить
+  logs: Логи
+  logs_hint: "Кроме latest.log"
+  backups: Резервные копии миров
+  backups_hint: "Чтобы откатиться, если обновление сломало сохранение"
   swept: "Удалено файлов: %{files}, %{size}"
+  sweep_unused: "Почистить…"
+  sweep_hint: Файлы паков, которые не нужны ни одному инстансу
+  backups_before: "Копия миров перед обновлением пака"
+  backups_keep: "Хранить копий на инстанс"
+  unused: "Неиспользуемые файлы"
 about:
   tagline: Лаунчер Minecraft и инструменты для модпаков
   version: Версия
@@ -549,25 +618,21 @@ about:
   renderer: Графика
   license: Лицензия
   software: программная
-  source: Исходный код
+  source: GitHub
   website: Сайт
   docs: Документация
   discord: Discord
-  copy: Скопировать сведения
-  licenses: Лицензии
-  website_hint: bxteam.org/riven
-  docs_hint: Руководства и CLI
-  discord_hint: Вопросы, идеи и новости
-  source_hint: github.com/BX-Team/Riven
-  licenses_hint: "Компонентов: %{n}"
-  copy_hint: Для отчёта об ошибке
+  copy: "Скопировать для баг-репорта"
   copied: Сведения скопированы
   disclaimer: Не является официальным продуктом Minecraft. Не одобрено Mojang или Microsoft и не связано с ними.
+  licenses_n: "Лицензии открытого ПО (%{n})"
+  licenses_search: "Лицензии открытого ПО"
 licenses:
-  title: Сторонние лицензии
-  description: "Riven собран из %{n} компонентов с открытым кодом. Выберите один, чтобы прочитать его лицензию."
+  title: "Лицензии открытого ПО"
   search: Поиск по имени или лицензии
   pick: Выберите компонент, чтобы прочитать его лицензию
+  all: Все
+  counts: "Компонентов: %{n} · текстов лицензий: %{texts}"
 logs:
   current: Текущий
   crashes: Отчёты о сбоях
@@ -594,6 +659,8 @@ confirm:
   clear_cache_body: Ответы Modrinth и иконки скачаются заново, когда понадобятся.
   sweep_store_title: Почистить хранилище файлов?
   sweep_store_body: Файлы, которые не использует ни один инстанс, будут удалены. Если пак снова их запросит, они скачаются заново.
+  clear_logs_title: Очистить логи?
+  clear_logs_body: Логи и отчёты о сбоях прошлых запусков удалятся у всех инстансов. Лог последнего запуска останется.
   delete_instance_title: "Удалить %{name}?"
   delete_instance_body: "Папка инстанса удалится вместе с мирами, конфигами и скриншотами. Отменить это нельзя."
   delete_mod_title: "Удалить %{name}?"
@@ -614,6 +681,9 @@ java:
   fits: Подходит
   needs: "Нужна Java %{major}"
   not_java: "%{path} — не рабочая Java"
+  add: "Добавить"
+  own_path_hint: "Своя Java: путь к java или папке JDK"
+  scanning_short: "Ищу…"
 add_mods:
   title: Добавить моды
   description: "Minecraft %{minecraft} · %{loader}; зависимости установятся сами"
@@ -954,19 +1024,15 @@ dev:
 update:
   whats_new: "Что нового в %{version}"
   whats_new_hint: Заметки к релизу вашей версии
-  notes_show: Показать
   notes_loading: Загружаем заметки к релизу…
   notes_missing: У этой сборки ещё нет релиза на GitHub
   notes_failed: "Не удалось загрузить заметки к релизу: %{error}"
-  title: Обновления
   button: Обновить
   percent: "%{percent}%"
   available_title: "Вышел Riven %{version}"
   current: "У вас %{version}. Riven скачает новую версию, заменит себя и перезапустится."
-  this: "Установлен Riven %{version}"
   latest: "Riven %{version} — последняя версия"
   check: Проверить обновления
-  checking: Ищем новую версию…
   check_failed: "Не удалось проверить обновления: %{error}"
   show: Показать обновление
   install: Установить и перезапустить
@@ -978,8 +1044,14 @@ update:
   no_notes: У этого релиза нет описания.
   managed: Этот Riven установлен пакетным менеджером или Nix — обновляйте его там.
   game_running: Сначала закройте игру — перезапуск Riven оборвёт её.
-  auto: Проверять обновления при запуске
-  auto_hint: Спрашивает GitHub о новой версии при каждом запуске Riven
+  auto: Проверять при запуске
+  checking_short: "проверяю…"
+  checking_button: "Проверяю…"
+  available_short: "вышла версия %{version}"
+  installing_short: "устанавливаем…"
+  up_to_date: "установлена последняя версия"
+  checked: "последняя проверка %{when}"
+  check_button: "Проверить"
 trust:
   changed_title: "Ключ подписи пака изменился"
   changed_body: "Обновление %{name} подписано другим ключом, чем раньше. Доверяйте ему, только если автор пака сообщал о смене ключа; иначе обновление мог выложить кто-то другой, а установленная версия продолжит работать."
@@ -1084,3 +1156,7 @@ errors:
   SKIN_NOT_PNG: Скин должен быть картинкой PNG.
   SKIN_SIZE: "Скин бывает 64×64 или 64×32 пикселя, а не %{width}×%{height}."
   SKIN_UNKNOWN: Этого скина уже нет.
+discord:
+  via_riven: "Играет через Riven"
+  server: "Сервер %{address}"
+  world: "Одиночный мир"

@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use gpui::{AppContext as _, Context, SharedString};
-use riven_format::Account;
+use riven_format::{Account, WhilePlaying};
 use riven_launch::LaunchError;
 use riven_launch::game::{self, Progress, QuickPlay, Stage};
 use riven_sync::SyncError;
@@ -23,6 +23,24 @@ pub enum Phase {
     Running { pid: u32, since: Instant },
     Finished { code: Option<i32> },
     Failed(SharedString),
+}
+
+/// A newer pack release an instance can update to.
+#[derive(Debug, Clone)]
+pub enum PackUpdate {
+    /// From the Modrinth project or GitHub repository the instance follows.
+    Upstream(riven_launch::modpack::Newer),
+    /// From the channel of the instance's Riven pack.
+    Channel(String),
+}
+
+impl PackUpdate {
+    pub fn version(&self) -> &str {
+        match self {
+            PackUpdate::Upstream(newer) => &newer.number,
+            PackUpdate::Channel(version) => version,
+        }
+    }
 }
 
 /// One launch or pack install of an instance and what it printed.
@@ -141,6 +159,20 @@ impl AppState {
                 let alive = this.update(cx, |s, cx| {
                     if let Some(session) = s.sessions.get_mut(&id) {
                         let exited = batch.iter().any(|p| matches!(p, Progress::Exited { .. }));
+                        if session.launching {
+                            for p in &batch {
+                                match p {
+                                    Progress::Started { .. } => s.game_started(cx),
+                                    Progress::Exited { code, crash, .. } => {
+                                        s.game_exited(crash.is_some() || game::crashed(*code), cx)
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        }
+                        let Some(session) = s.sessions.get_mut(&id) else {
+                            return;
+                        };
                         let key_changed = batch.iter().find_map(|p| match p {
                             Progress::KeyChanged { url } => Some(url.clone()),
                             _ => None,
@@ -299,11 +331,13 @@ impl AppState {
         .detach();
     }
 
+    /// Starts an instance; `skip_update` plays the installed pack release even when a newer one is out.
     pub fn play(
         &mut self,
         id: &str,
         account: Account,
         quick_play: Option<QuickPlay>,
+        skip_update: bool,
         cx: &mut Context<Self>,
     ) {
         if self.sessions.get(id).is_some_and(Session::busy) {
@@ -314,27 +348,113 @@ impl AppState {
         };
         let defaults = self.settings.launch.clone();
         let agent_on = self.agent_on();
+        let backup_worlds = self.backup_worlds();
         let instance = id.to_owned();
         self.run_session(
             id,
             (false, true),
             move |tx| async move {
-                let agent = agent(agent_on, &account).await;
-                game::play(
-                    &store,
-                    &instance,
-                    &account,
-                    &defaults,
+                let start = game::Start {
                     quick_play,
-                    agent,
-                    move |p| {
-                        let _ = tx.send(p);
-                    },
-                )
+                    agent: agent(agent_on, &account).await,
+                    skip_update,
+                    backup_worlds,
+                };
+                game::play(&store, &instance, &account, &defaults, start, move |p| {
+                    let _ = tx.send(p);
+                })
                 .await
             },
             cx,
         );
+    }
+
+    /// Installs the newer pack release found for an instance, then starts it.
+    pub fn update_and_play(
+        &mut self,
+        id: &str,
+        account: Account,
+        quick_play: Option<QuickPlay>,
+        cx: &mut Context<Self>,
+    ) {
+        let upstream = match self.pack_updates.get(id) {
+            Some(PackUpdate::Upstream(newer)) => newer.clone(),
+            _ => return self.play(id, account, quick_play, false, cx),
+        };
+        if self.sessions.get(id).is_some_and(Session::busy) {
+            return;
+        }
+        let Some(store) = self.store.clone() else {
+            return;
+        };
+        self.pack_updates.remove(id);
+        let defaults = self.settings.launch.clone();
+        let agent_on = self.agent_on();
+        let backup_worlds = self.backup_worlds();
+        let instance = id.to_owned();
+        self.run_session(
+            id,
+            (false, true),
+            move |tx| async move {
+                let report = tx.clone();
+                riven_launch::modpack::update(
+                    &store,
+                    &instance,
+                    upstream,
+                    backup_worlds,
+                    move |p| {
+                        let _ = report.send(p);
+                    },
+                )
+                .await?;
+                let start = game::Start {
+                    quick_play,
+                    agent: agent(agent_on, &account).await,
+                    skip_update: true,
+                    backup_worlds,
+                };
+                game::play(&store, &instance, &account, &defaults, start, move |p| {
+                    let _ = tx.send(p);
+                })
+                .await
+            },
+            cx,
+        );
+    }
+
+    /// How many copies of each world a pack update keeps, when the settings ask for them.
+    fn backup_worlds(&self) -> Option<usize> {
+        let s = &self.settings;
+        s.backup_worlds.then_some(s.backup_copies as usize)
+    }
+
+    /// Minimizes the launcher when a game it started is up, as the settings ask.
+    fn game_started(&self, cx: &mut Context<Self>) {
+        if self.settings.while_playing != WhilePlaying::Keep {
+            self.show_window(false, cx);
+        }
+    }
+
+    /// Brings the launcher back after a crash, so its report is in sight, or after any exit when asked.
+    fn game_exited(&self, crashed: bool, cx: &mut Context<Self>) {
+        if crashed || self.settings.while_playing == WhilePlaying::MinimizeUntilExit {
+            self.show_window(true, cx);
+        }
+    }
+
+    fn show_window(&self, visible: bool, cx: &mut Context<Self>) {
+        let Some(handle) = self.main_window else {
+            return;
+        };
+        cx.defer(move |cx| {
+            let _ = handle.update(cx, |_, window, _| {
+                if visible {
+                    window.activate_window();
+                } else {
+                    window.minimize_window();
+                }
+            });
+        });
     }
 
     /// Whether the game gets Riven's agent, and whether with skins: it serves BX ID, so it is off with it.
@@ -377,12 +497,13 @@ impl AppState {
             return;
         };
         let fresh = !riven_launch::instances::own::from_pack(&store.game_dir(id));
+        let backup_worlds = self.backup_worlds();
         let instance = id.to_owned();
         self.run_session(
             id,
             (fresh, false),
             move |tx| async move {
-                game::install_pack(&store, &instance, request, move |p| {
+                game::install_pack(&store, &instance, request, backup_worlds, move |p| {
                     let _ = tx.send(p);
                 })
                 .await
@@ -407,6 +528,7 @@ impl AppState {
         };
         let defaults = self.settings.launch.clone();
         let agent_on = self.agent_on();
+        let backup_worlds = self.backup_worlds();
         let fresh = !riven_launch::instances::own::from_pack(&store.game_dir(id));
         let instance = id.to_owned();
         self.run_session(
@@ -414,29 +536,25 @@ impl AppState {
             (fresh, true),
             move |tx| async move {
                 let report = tx.clone();
-                game::install_pack(&store, &instance, request, move |p| {
+                game::install_pack(&store, &instance, request, backup_worlds, move |p| {
                     let _ = report.send(p);
                 })
                 .await?;
-                let agent = agent(agent_on, &account).await;
-                game::play(
-                    &store,
-                    &instance,
-                    &account,
-                    &defaults,
-                    None,
-                    agent,
-                    move |p| {
-                        let _ = tx.send(p);
-                    },
-                )
+                let start = game::Start {
+                    agent: agent(agent_on, &account).await,
+                    skip_update: true,
+                    ..game::Start::default()
+                };
+                game::play(&store, &instance, &account, &defaults, start, move |p| {
+                    let _ = tx.send(p);
+                })
                 .await
             },
             cx,
         );
     }
 
-    /// Looks for newer Modrinth versions of every instance's modpack.
+    /// Looks for newer releases of every instance's pack.
     pub fn check_modpacks(&mut self, cx: &mut Context<Self>) {
         let ids: Vec<String> = self.instances.iter().map(|(id, _)| id.clone()).collect();
         for id in ids {
@@ -444,17 +562,27 @@ impl AppState {
         }
     }
 
-    /// Looks for a newer Modrinth version of the modpack an instance was installed from.
+    /// Looks for a newer release of an instance's pack: on the Modrinth project or GitHub
+    /// repository it follows, or on its Riven pack's channel.
     pub fn check_modpack(&mut self, id: &str, cx: &mut Context<Self>) {
-        let Some(instance) = self
-            .instance(id)
-            .filter(|i| riven_launch::modpack::follows(i))
-            .cloned()
-        else {
-            self.modpack_updates.remove(id);
+        let (Some(instance), Some(store)) = (self.instance(id).cloned(), self.store.clone()) else {
+            self.pack_updates.remove(id);
             return;
         };
-        let found = runtime::spawn(async move { riven_launch::modpack::newer(&instance).await });
+        if !riven_launch::modpack::follows(&instance) && !self.packs.contains_key(id) {
+            self.pack_updates.remove(id);
+            return;
+        }
+        let instance_id = id.to_owned();
+        let found = runtime::spawn(async move {
+            if riven_launch::modpack::follows(&instance) {
+                let newer = riven_launch::modpack::newer(&instance).await?;
+                Ok(newer.map(PackUpdate::Upstream))
+            } else {
+                let version = game::pack_update(&store, &instance_id).await?;
+                Ok::<_, LaunchError>(version.map(PackUpdate::Channel))
+            }
+        });
         let id = id.to_owned();
         cx.spawn(async move |this, cx| {
             let found = match found.await {
@@ -467,8 +595,8 @@ impl AppState {
             };
             let _ = this.update(cx, |s, cx| {
                 match found {
-                    Some(version) => s.modpack_updates.insert(id, version),
-                    None => s.modpack_updates.remove(&id),
+                    Some(update) => s.pack_updates.insert(id, update),
+                    None => s.pack_updates.remove(&id),
                 };
                 cx.notify();
             });
@@ -476,21 +604,25 @@ impl AppState {
         .detach();
     }
 
-    /// Installs the newer Modrinth version found for an instance's modpack.
-    pub fn update_modpack(&mut self, id: &str, cx: &mut Context<Self>) {
+    /// Installs the newer release found for an instance's pack.
+    pub fn update_pack(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.sessions.get(id).is_some_and(Session::busy) {
             return;
         }
-        let (Some(store), Some(version)) = (self.store.clone(), self.modpack_updates.remove(id))
-        else {
+        let (Some(store), Some(update)) = (self.store.clone(), self.pack_updates.remove(id)) else {
             return;
         };
+        let newer = match update {
+            PackUpdate::Channel(_) => return self.install_pack(id, Request::default(), cx),
+            PackUpdate::Upstream(newer) => newer,
+        };
+        let backup_worlds = self.backup_worlds();
         let instance = id.to_owned();
         self.run_session(
             id,
             (false, false),
             move |tx| async move {
-                riven_launch::modpack::update(&store, &instance, version, move |p| {
+                riven_launch::modpack::update(&store, &instance, newer, backup_worlds, move |p| {
                     let _ = tx.send(p);
                 })
                 .await

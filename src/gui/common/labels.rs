@@ -55,6 +55,7 @@ pub fn stage_label(stage: Stage) -> String {
         Stage::SignIn => t!("launch.stage.sign_in"),
         Stage::Pack => t!("launch.stage.pack"),
         Stage::Convert => t!("launch.stage.convert"),
+        Stage::Backup => t!("launch.stage.backup"),
         Stage::PackDownload => t!("launch.stage.pack_download"),
         Stage::PackInstall => t!("launch.stage.pack_install"),
         Stage::Metadata => t!("launch.stage.metadata"),
@@ -66,7 +67,6 @@ pub fn stage_label(stage: Stage) -> String {
     .into()
 }
 
-/// A loader's name, or "Vanilla" for none.
 pub fn loader_or_vanilla(kind: Option<LoaderKind>) -> SharedString {
     match kind {
         None => t!("instance.vanilla").into(),

@@ -107,7 +107,7 @@ impl RivenApp {
     fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let route = self.state.read(cx).route.clone();
         if route == Route::Settings && self.route != Route::Settings {
-            self.settings.update(cx, |s, cx| s.reset(cx));
+            self.settings.update(cx, |s, cx| s.reset(window, cx));
         }
         self.route = route;
         if self.state.read(cx).route == Route::Developer && self.dev.is_none() {

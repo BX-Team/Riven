@@ -59,6 +59,9 @@ impl AppState {
                 .await
                 .unwrap_or_else(|_| Err(riven_launch::LaunchError::Update("cancelled".into())));
             let _ = this.update(cx, |s, cx| {
+                if found.is_ok() {
+                    s.update_checked = Some((std::time::SystemTime::now(), manual));
+                }
                 s.update = match found {
                     Ok(Some(release)) => Update::Available(release),
                     Ok(None) => {

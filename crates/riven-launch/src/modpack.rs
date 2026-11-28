@@ -414,6 +414,7 @@ pub async fn update(
     store: &Instances,
     id: &str,
     newer: Newer,
+    backup_worlds: Option<usize>,
     report: impl Fn(Progress) + Send + Sync + 'static,
 ) -> Result<(), LaunchError> {
     let instance = store.load(id)?;
@@ -440,7 +441,7 @@ pub async fn update(
         replaces: true,
         ..Request::default()
     };
-    game::install_pack(store, id, request, report).await?;
+    game::install_pack(store, id, request, backup_worlds, report).await?;
     let mut instance = store.load(id)?;
     match newer.from {
         Upstream::Modrinth(version) => {

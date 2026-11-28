@@ -181,6 +181,48 @@ fn expand(pattern: &Path) -> Vec<PathBuf> {
     found.into_iter().filter(|p| p.is_file()).collect()
 }
 
+/// A Java runtime Riven downloaded into its data folder.
+#[derive(Debug, Clone)]
+pub struct Downloaded {
+    /// The folder name, such as `temurin-21-x64`.
+    pub name: String,
+    pub path: PathBuf,
+    pub size: u64,
+}
+
+/// The Java runtimes Riven downloaded, by name.
+pub fn downloaded() -> Vec<Downloaded> {
+    let Some(root) = riven_sync::data_dir().map(|d| d.join("java")) else {
+        return Vec::new();
+    };
+    let Ok(entries) = std::fs::read_dir(&root) else {
+        return Vec::new();
+    };
+    let mut out: Vec<Downloaded> = entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| Downloaded {
+            name: e.file_name().to_string_lossy().into_owned(),
+            size: crate::dir_size(&e.path()),
+            path: e.path(),
+        })
+        .collect();
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    out
+}
+
+/// Deletes a downloaded runtime; it is downloaded again when a game needs it.
+pub fn remove_downloaded(name: &str) -> Result<(), crate::LaunchError> {
+    let root = riven_sync::data_dir()
+        .ok_or(crate::LaunchError::NoDir("data"))?
+        .join("java");
+    if name.is_empty() || name.contains(['/', '\\']) || name.starts_with('.') {
+        return Err(crate::LaunchError::BadJava(root.join(name)));
+    }
+    let path = root.join(name);
+    std::fs::remove_dir_all(&path).map_err(crate::io(&path))
+}
+
 /// Folders Java is commonly installed into, as `*` patterns ending in the executable.
 fn patterns() -> Vec<PathBuf> {
     let home = dirs::home_dir().unwrap_or_default();

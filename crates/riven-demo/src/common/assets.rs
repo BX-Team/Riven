@@ -6,6 +6,7 @@ pub const LOGO: &str = "brand/riven-128.png";
 pub const FABRIC: &str = "icons/loader-fabric.svg";
 pub const VANILLA: &str = "icons/loader-vanilla.svg";
 pub const USERS: &str = "icons/users.svg";
+pub const GAMEPAD: &str = "icons/gamepad.svg";
 
 const OWN: &[(&str, &[u8])] = &[
     (
@@ -21,6 +22,10 @@ const OWN: &[(&str, &[u8])] = &[
         include_bytes!("../../../../assets/icons/loader-vanilla.svg"),
     ),
     (USERS, include_bytes!("../../../../assets/icons/users.svg")),
+    (
+        GAMEPAD,
+        include_bytes!("../../../../assets/icons/gamepad.svg"),
+    ),
 ];
 
 pub fn font() -> Cow<'static, [u8]> {

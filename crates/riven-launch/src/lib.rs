@@ -1,4 +1,5 @@
 pub mod accounts;
+pub mod discord;
 pub mod game;
 pub mod import;
 pub mod instances;
@@ -139,6 +140,21 @@ pub(crate) fn short_hash(bytes: &[u8]) -> String {
     hex::encode(sha2::Sha256::digest(bytes))[..16].to_owned()
 }
 
+/// Bytes in the files under `path`; symlinks are not followed.
+pub fn dir_size(path: &Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(path) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .map(|e| match e.file_type() {
+            Ok(t) if t.is_dir() => dir_size(&e.path()),
+            Ok(t) if t.is_file() => e.metadata().map_or(0, |m| m.len()),
+            _ => 0,
+        })
+        .sum()
+}
+
 /// Whether `command` is an executable on `PATH`.
 pub fn on_path(command: &str) -> bool {
     std::env::var_os("PATH")
@@ -228,7 +244,28 @@ pub fn settings_path() -> Result<PathBuf, LaunchError> {
 }
 
 pub fn load_settings() -> Result<Settings, LaunchError> {
-    load_or_default(&settings_path()?)
+    let mut settings: Settings = load_or_default(&settings_path()?)?;
+    fold_tools(&mut settings.launch.commands);
+    Ok(settings)
+}
+
+/// Moves the launcher-wide MangoHud and GameMode switches, which settings no longer show, into the wrapper.
+fn fold_tools(commands: &mut riven_format::LaunchCommands) {
+    let tools = [
+        ("gamemoderun", std::mem::take(&mut commands.gamemode)),
+        ("mangohud", std::mem::take(&mut commands.mangohud)),
+    ];
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    let wrapper = tools
+        .iter()
+        .filter(|(_, on)| *on)
+        .map(|(tool, _)| *tool)
+        .chain(commands.wrapper.as_deref())
+        .collect::<Vec<_>>()
+        .join(" ");
+    commands.wrapper = (!wrapper.is_empty()).then_some(wrapper);
 }
 
 pub fn save_settings(settings: &Settings) -> Result<(), LaunchError> {

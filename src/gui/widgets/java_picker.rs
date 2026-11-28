@@ -50,12 +50,25 @@ fn scan(cx: &mut App) {
 
 type OnChange = Rc<dyn Fn(JavaChoice, &mut App)>;
 
+/// The Java runtimes found so far, and whether a scan is running.
+pub fn found(cx: &App) -> (Vec<JavaInstall>, bool) {
+    cx.try_global::<Found>()
+        .map(|f| (f.installs.clone(), f.scanning))
+        .unwrap_or_default()
+}
+
+pub fn rescan(cx: &mut App) {
+    scan(cx);
+}
+
 /// One line of the list: what it says and what picking it chooses.
-struct Entry {
-    title: String,
-    detail: String,
-    major: Option<u32>,
-    choice: JavaChoice,
+pub struct Entry {
+    pub title: String,
+    /// The vendor and architecture, where known.
+    pub vendor: String,
+    pub detail: String,
+    pub major: Option<u32>,
+    pub choice: JavaChoice,
 }
 
 /// Prism-style Java choice: "automatic", every Java found on the machine, or one picked by hand.
@@ -69,6 +82,8 @@ pub struct JavaPicker {
     /// Where a path can be typed instead of browsed; made on first render, which has a window.
     path: Option<(Entity<InputState>, Subscription)>,
     scroll: ScrollHandle,
+    /// Renders only the path field; the caller lists the choices from [`JavaPicker::entries`].
+    compact: bool,
 }
 
 impl JavaPicker {
@@ -90,15 +105,95 @@ impl JavaPicker {
             on_change: Rc::new(on_change),
             path: None,
             scroll: ScrollHandle::new(),
+            compact: false,
         })
     }
 
+    /// Switches to the compact layout: see [`dropdown`].
+    pub fn set_compact(&mut self) {
+        self.compact = true;
+    }
+
+    pub fn choice(&self) -> &JavaChoice {
+        &self.choice
+    }
+
+    /// Every choice the list or dropdown offers, in order.
+    pub fn entries(&self, installs: &[JavaInstall]) -> Vec<Entry> {
+        let mut out = vec![Entry {
+            title: t!("java.auto").into(),
+            vendor: String::new(),
+            detail: t!("java.auto_hint").into(),
+            major: self.required,
+            choice: JavaChoice::Auto,
+        }];
+        out.extend(installs.iter().map(|install| Entry {
+            title: describe(install),
+            vendor: vendor(install),
+            detail: install.path.display().to_string(),
+            major: Some(install.major),
+            choice: JavaChoice::Path {
+                path: install.path.display().to_string(),
+            },
+        }));
+        if let JavaChoice::Path { path } = &self.choice
+            && !installs.iter().any(|i| i.path.as_os_str() == path.as_str())
+        {
+            out.push(Entry {
+                title: t!("java.custom").into(),
+                vendor: String::new(),
+                detail: path.clone(),
+                major: None,
+                choice: self.choice.clone(),
+            });
+        }
+        out
+    }
+
+    fn render_compact(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let c = cx.theme().colors;
+        let path = self.path_input(window, cx);
+        v_flex()
+            .w_full()
+            .gap(px(8.))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .child(
+                        TextField::new(&path)
+                            .flex_1()
+                            .font_family(cx.theme().mono.clone()),
+                    )
+                    .child(
+                        Button::new(SharedString::from(format!("{}:browse", self.key)))
+                            .label(t!("java.browse"))
+                            .on_click(cx.listener(|this, _, _, cx| this.browse(cx))),
+                    )
+                    .child(
+                        Button::new(SharedString::from(format!("{}:use", self.key)))
+                            .label(t!("java.add"))
+                            .on_click(cx.listener(|this, _, _, cx| this.typed(cx))),
+                    ),
+            )
+            .when_some(self.error.clone(), |col, e| {
+                col.child(div().text_color(c.warn).child(e))
+            })
+            .into_any_element()
+    }
+}
+
+impl JavaPicker {
     /// Shows a choice made elsewhere without reporting it.
     pub fn show(&mut self, choice: JavaChoice, cx: &mut Context<Self>) {
         if self.choice != choice {
             self.choice = choice;
             cx.notify();
         }
+    }
+
+    /// Picks `choice` and reports it.
+    pub fn select(&mut self, choice: JavaChoice, cx: &mut Context<Self>) {
+        self.pick(choice, cx);
     }
 
     fn pick(&mut self, choice: JavaChoice, cx: &mut Context<Self>) {
@@ -173,7 +268,12 @@ impl JavaPicker {
         if let Some((input, _)) = &self.path {
             return input.clone();
         }
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("java.path_hint")));
+        let hint = if self.compact {
+            t!("java.own_path_hint")
+        } else {
+            t!("java.path_hint")
+        };
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         let sub = cx.subscribe(&input, |this, _, event, cx| {
             if let InputEvent::PressEnter { .. } = event {
                 this.typed(cx);
@@ -192,6 +292,7 @@ impl JavaPicker {
     ) -> AnyElement {
         let Entry {
             title,
+            vendor,
             detail,
             major,
             choice,
@@ -242,7 +343,16 @@ impl JavaPicker {
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(div().font_weight(W_SEMIBOLD).truncate().child(title))
+                    .child(
+                        div()
+                            .font_weight(W_SEMIBOLD)
+                            .truncate()
+                            .child(if vendor.is_empty() {
+                                title
+                            } else {
+                                format!("{title} · {vendor}")
+                            }),
+                    )
                     .child(
                         div()
                             .text_size(px(11.))
@@ -278,63 +388,34 @@ impl JavaPicker {
 }
 
 fn describe(install: &JavaInstall) -> String {
+    format!("Java {}", install.version)
+}
+
+fn vendor(install: &JavaInstall) -> String {
     let vendor = install
         .vendor
         .trim_end_matches(" Corporation")
         .trim_end_matches(", Inc.");
-    format!("Java {} · {vendor} · {}", install.version, install.arch)
+    format!("{vendor} · {}", install.arch)
 }
 
 impl Render for JavaPicker {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.compact {
+            return self.render_compact(window, cx);
+        }
         let c = cx.theme().colors;
         let path = self.path_input(window, cx);
         let (installs, scanning) = {
             let found = cx.default_global::<Found>();
             (found.installs.clone(), found.scanning)
         };
-        let mut rows = vec![self.row(
-            0,
-            Entry {
-                title: t!("java.auto").into(),
-                detail: t!("java.auto_hint").into(),
-                major: self.required,
-                choice: JavaChoice::Auto,
-            },
-            window,
-            cx,
-        )];
-        for (i, install) in installs.iter().enumerate() {
-            let choice = JavaChoice::Path {
-                path: install.path.display().to_string(),
-            };
-            rows.push(self.row(
-                i + 1,
-                Entry {
-                    title: describe(install),
-                    detail: install.path.display().to_string(),
-                    major: Some(install.major),
-                    choice,
-                },
-                window,
-                cx,
-            ));
-        }
-        if let JavaChoice::Path { path } = &self.choice
-            && !installs.iter().any(|i| i.path.as_os_str() == path.as_str())
-        {
-            rows.push(self.row(
-                installs.len() + 1,
-                Entry {
-                    title: t!("java.custom").into(),
-                    detail: path.clone(),
-                    major: None,
-                    choice: self.choice.clone(),
-                },
-                window,
-                cx,
-            ));
-        }
+        let rows: Vec<AnyElement> = self
+            .entries(&installs)
+            .into_iter()
+            .enumerate()
+            .map(|(i, entry)| self.row(i, entry, window, cx))
+            .collect();
         v_flex()
             .w_full()
             .gap(px(8.))
@@ -401,5 +482,6 @@ impl Render for JavaPicker {
                             }),
                     ),
             )
+            .into_any_element()
     }
 }

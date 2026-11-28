@@ -233,7 +233,7 @@
       ]
     },
     "LaunchCommands": {
-      "description": "Commands run around the game: before it, after it exits, and Linux tools it starts through.",
+      "description": "Commands run around the game: before it, after it exits, what it starts through and its environment.",
       "type": "object",
       "properties": {
         "pre_launch": {
@@ -247,6 +247,20 @@
             "string",
             "null"
           ]
+        },
+        "wrapper": {
+          "description": "A command the game starts through, such as `prime-run`; split on whitespace.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "env": {
+          "description": "Environment variables the game gets on top of the launcher's.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "mangohud": {
           "description": "Starts the game through `mangohud` (Linux).",

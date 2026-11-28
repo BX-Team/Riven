@@ -160,22 +160,8 @@ fn read_world(path: &Path, folder: String, sized: bool) -> World {
             .map(|t| t / 24_000 + 1),
         version: level.version,
         last_played,
-        size: if sized { dir_size(path) } else { 0 },
+        size: if sized { crate::dir_size(path) } else { 0 },
     }
-}
-
-fn dir_size(path: &Path) -> u64 {
-    let Ok(entries) = std::fs::read_dir(path) else {
-        return 0;
-    };
-    entries
-        .flatten()
-        .map(|e| match e.file_type() {
-            Ok(t) if t.is_dir() => dir_size(&e.path()),
-            Ok(t) if t.is_file() => e.metadata().map_or(0, |m| m.len()),
-            _ => 0,
-        })
-        .sum()
 }
 
 /// `saves/<folder>`, refusing names that would leave `saves/`.
@@ -218,6 +204,45 @@ pub fn backups(instance_dir: &Path, folder: &str) -> Vec<Backup> {
 
 /// Zips a world into the instance's backups; the game may keep running.
 pub fn backup(instance_dir: &Path, game_dir: &Path, folder: &str) -> Result<Backup, LaunchError> {
+    zip_world(instance_dir, game_dir, folder, "")
+}
+
+/// Marks a copy made before a pack update, so pruning never touches the player's own backups.
+const UPDATE_MARK: &str = ".update";
+
+/// Zips every world before a pack update and keeps only the newest `keep` of those copies per world.
+pub fn backup_before_update(
+    instance_dir: &Path,
+    game_dir: &Path,
+    keep: usize,
+) -> Result<usize, LaunchError> {
+    let worlds = list_unsized(game_dir);
+    for world in &worlds {
+        zip_world(instance_dir, game_dir, &world.folder, UPDATE_MARK)?;
+        let automatic = backups(instance_dir, &world.folder)
+            .into_iter()
+            .filter(|b| is_update_copy(&b.path));
+        for stale in automatic.skip(keep.max(1)) {
+            if let Err(e) = std::fs::remove_file(&stale.path) {
+                tracing::warn!("cannot delete {}: {e}", stale.path.display());
+            }
+        }
+    }
+    Ok(worlds.len())
+}
+
+fn is_update_copy(path: &Path) -> bool {
+    path.file_stem()
+        .and_then(|s| s.to_str())
+        .is_some_and(|s| s.ends_with(UPDATE_MARK))
+}
+
+fn zip_world(
+    instance_dir: &Path,
+    game_dir: &Path,
+    folder: &str,
+    mark: &str,
+) -> Result<Backup, LaunchError> {
     let world = world_dir(game_dir, folder)?;
     let dir = backups_dir(instance_dir, folder);
     std::fs::create_dir_all(&dir).map_err(io(&dir))?;
@@ -226,8 +251,8 @@ pub fn backup(instance_dir: &Path, game_dir: &Path, folder: &str) -> Result<Back
         .map_or(0, |d| d.as_secs());
     let out = (0..)
         .map(|n| match n {
-            0 => dir.join(format!("{stamp}.zip")),
-            n => dir.join(format!("{stamp}-{n}.zip")),
+            0 => dir.join(format!("{stamp}{mark}.zip")),
+            n => dir.join(format!("{stamp}-{n}{mark}.zip")),
         })
         .find(|p| !p.exists())
         .expect("some suffix is free");
@@ -771,6 +796,37 @@ mod tests {
         restore(&game, "w", &evil).unwrap();
         assert!(!game.join("escaped.txt").exists() && !root.join("escaped.txt").exists());
         assert!(world_dir(&game, "../x").is_err());
+
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn update_copies_are_pruned_but_own_backups_stay() {
+        let root = std::env::temp_dir().join(format!("riven-prune-{}", std::process::id()));
+        let (instance, game) = (root.join("inst"), root.join("inst/minecraft"));
+        std::fs::create_dir_all(game.join("saves/w")).unwrap();
+        std::fs::write(game.join("saves/w/level.dat"), level_dat()).unwrap();
+        let age = |b: &Backup, secs: u64| {
+            let file = std::fs::File::options().write(true).open(&b.path).unwrap();
+            file.set_modified(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(secs))
+                .unwrap();
+        };
+        let own = backup(&instance, &game, "w").unwrap();
+        age(&own, 1);
+        for n in 0..5 {
+            backup_before_update(&instance, &game, 3).unwrap();
+            for b in backups(&instance, "w")
+                .iter()
+                .filter(|b| is_update_copy(&b.path))
+            {
+                if b.created > SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1000) {
+                    age(b, 10 + n as u64);
+                }
+            }
+        }
+        let kept = backups(&instance, "w");
+        assert!(kept.iter().any(|b| b.path == own.path));
+        assert_eq!(kept.iter().filter(|b| is_update_copy(&b.path)).count(), 3);
 
         std::fs::remove_dir_all(&root).unwrap();
     }

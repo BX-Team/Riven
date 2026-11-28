@@ -1,5 +1,6 @@
 pub mod assets;
 pub mod clipboard;
+pub mod discord;
 pub mod labels;
 pub mod links;
 pub mod meta;

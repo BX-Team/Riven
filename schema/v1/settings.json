@@ -86,6 +86,22 @@
       "description": "The first-run setup was finished or skipped.",
       "type": "boolean"
     },
+    "while_playing": {
+      "$ref": "#/$defs/WhilePlaying"
+    },
+    "backup_worlds": {
+      "description": "Zips an instance's worlds before a pack update changes its files.",
+      "type": "boolean"
+    },
+    "backup_copies": {
+      "description": "How many of those copies each world keeps.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "discord": {
+      "$ref": "#/$defs/DiscordStatus"
+    },
     "$schema": {
       "type": "string"
     },
@@ -232,7 +248,7 @@
       ]
     },
     "LaunchCommands": {
-      "description": "Commands run around the game: before it, after it exits, and Linux tools it starts through.",
+      "description": "Commands run around the game: before it, after it exits, what it starts through and its environment.",
       "type": "object",
       "properties": {
         "pre_launch": {
@@ -246,6 +262,20 @@
             "string",
             "null"
           ]
+        },
+        "wrapper": {
+          "description": "A command the game starts through, such as `prime-run`; split on whitespace.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "env": {
+          "description": "Environment variables the game gets on top of the launcher's.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "mangohud": {
           "description": "Starts the game through `mangohud` (Linux).",
@@ -308,6 +338,48 @@
       "required": [
         "height"
       ]
+    },
+    "WhilePlaying": {
+      "description": "What the launcher window does while a game it started runs; a crash always brings it back.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "keep",
+            "minimize"
+          ]
+        },
+        {
+          "description": "Minimized while the game runs, shown again once it exits.",
+          "type": "string",
+          "const": "minimize_until_exit"
+        }
+      ]
+    },
+    "DiscordStatus": {
+      "description": "What Discord shows on the player's profile while a game runs.",
+      "type": "object",
+      "properties": {
+        "on": {
+          "type": "boolean",
+          "default": true
+        },
+        "pack": {
+          "description": "The instance's name instead of only \"Minecraft\".",
+          "type": "boolean",
+          "default": true
+        },
+        "version": {
+          "description": "The Minecraft version and loader.",
+          "type": "boolean",
+          "default": true
+        },
+        "place": {
+          "description": "A singleplayer world or the server's address.",
+          "type": "boolean",
+          "default": false
+        }
+      }
     }
   }
 }

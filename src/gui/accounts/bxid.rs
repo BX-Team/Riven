@@ -1,9 +1,10 @@
 use gpui::{
-    AnyElement, App, AppContext as _, Context, IntoElement, ParentElement as _, Render,
-    SharedString, Styled as _, Window, div, px, relative,
+    AnyElement, App, AppContext as _, Context, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    div, px, relative,
 };
 use moonglass::theme::ActiveTheme as _;
-use moonglass::{Button, ButtonSize, IconName, Section, W_SEMIBOLD, h_flex, v_flex};
+use moonglass::{Button, ButtonSize, IconName, W_SEMIBOLD, h_flex, v_flex};
 
 use riven_play::PlayError;
 use riven_play::id::{self, DeviceCode};
@@ -17,13 +18,16 @@ use crate::gui::widgets::dialog::{Back, dialog_frame, leave};
 use crate::gui::widgets::problem;
 use crate::gui::widgets::tiles;
 
+/// The BX ID account page on the site.
+const PROFILE: &str = "https://bxteam.org/account";
+
 /// The BX ID card on the Accounts settings page: who is signed in.
 pub fn accounts_card(cx: &App) -> AnyElement {
     let c = cx.theme().colors;
     let play = PlayState::global(cx).read(cx);
     let Some(me) = play.me().cloned() else {
-        return Section::new()
-            .row(
+        return crate::gui::settings::card(10., vec![], cx)
+            .child(
                 h_flex()
                     .gap(px(12.))
                     .px(px(18.))
@@ -52,8 +56,8 @@ pub fn accounts_card(cx: &App) -> AnyElement {
             )
             .into_any_element();
     };
-    Section::new()
-        .row(
+    crate::gui::settings::card(10., vec![], cx)
+        .child(
             h_flex()
                 .gap(px(12.))
                 .px(px(18.))
@@ -72,15 +76,21 @@ pub fn accounts_card(cx: &App) -> AnyElement {
                                 .mt(px(2.))
                                 .text_size(px(12.))
                                 .text_color(c.muted)
-                                .child(match me.handle() {
-                                    Some(handle) => format!("{handle} · {}", me.email),
-                                    None => format!("BX ID · {}", me.email),
-                                }),
+                                .child(me.handle().unwrap_or_else(|| me.email.clone())),
                         ),
                 )
                 .child(
+                    div()
+                        .id("bxid-profile")
+                        .text_color(c.accent)
+                        .cursor_pointer()
+                        .hover(|d| d.underline())
+                        .on_click(|_, _, cx| cx.open_url(PROFILE))
+                        .child(t!("bxid.profile").to_string()),
+                )
+                .child(
                     Button::new("bxid-sign-out")
-                        .ghost()
+                        .outline()
                         .label(t!("bxid.sign_out"))
                         .on_click(|_, _, cx| {
                             PlayState::global(cx).update(cx, |s, cx| s.sign_out(cx))

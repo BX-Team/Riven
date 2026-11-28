@@ -42,6 +42,7 @@ pub fn run(arg: Option<String>) -> ExitCode {
         shell::app::init(cx);
         let state = AppState::init(cx);
         play::PlayState::init(cx);
+        common::discord::init(cx);
         let settings = state.read(cx).settings.clone();
         set_language(settings.language.as_deref(), cx);
         apply_theme(&settings.appearance, None, cx);
@@ -68,9 +69,14 @@ fn open_main_window(cx: &mut App) {
         window.set_window_title("Riven Launcher");
         shell::app::RivenApp::view(window, cx)
     });
-    if let Err(e) = opened {
-        tracing::error!("cannot open the main window: {e}");
-        cx.quit();
+    match opened {
+        Ok((handle, _)) => {
+            AppState::global(cx).update(cx, |s, _| s.main_window = Some(handle));
+        }
+        Err(e) => {
+            tracing::error!("cannot open the main window: {e}");
+            cx.quit();
+        }
     }
 }
 

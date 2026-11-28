@@ -216,6 +216,21 @@ impl InstanceSettings {
                     cx,
                 )),
             ),
+            (
+                Group::Commands,
+                t!("settings.wrapper").into(),
+                line(commands.wrapper.clone().unwrap_or_default(), window, cx),
+            ),
+            (
+                Group::Commands,
+                t!("settings.env").into(),
+                Input::Area(moonglass::textarea(
+                    crate::gui::settings::launch::env_text(&commands.env),
+                    (3, 12),
+                    window,
+                    cx,
+                )),
+            ),
         ];
         let mut fields = Vec::new();
         for (group, label, input) in specs {
@@ -309,6 +324,8 @@ impl InstanceSettings {
             let opt = |s: &String| (!s.is_empty()).then(|| s.clone());
             current.pre_launch = opt(&commands[0]);
             current.post_exit = opt(&commands[1]);
+            current.wrapper = opt(&commands[2]);
+            current.env = crate::gui::settings::launch::parse_env(&commands[3]);
         }
     }
 

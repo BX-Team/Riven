@@ -57,6 +57,16 @@ pub fn list(game_dir: &Path) -> Vec<LogFile> {
     out
 }
 
+/// The logs and crash reports of earlier launches: all but `latest.log` and `debug.log`, which the game writes.
+pub fn old(game_dir: &Path) -> Vec<LogFile> {
+    list(game_dir)
+        .into_iter()
+        .filter(|f| {
+            !(f.kind == LogKind::Log && matches!(f.name.as_str(), "latest.log" | "debug.log"))
+        })
+        .collect()
+}
+
 /// A log's text, unpacked when it is gzipped.
 pub fn read(path: &Path) -> Result<String, LaunchError> {
     let bytes = std::fs::read(path).map_err(io(path))?;

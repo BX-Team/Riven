@@ -3,7 +3,6 @@ mod data;
 mod instance;
 mod settings;
 mod shell;
-mod widgets;
 
 use gpui::{App, AppContext as _, Bounds, WindowBounds, WindowOptions, px, size};
 

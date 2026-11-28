@@ -52,6 +52,7 @@ pub struct Demo {
     pub(crate) modal_serial: u64,
     pub(crate) prefs: Prefs,
     _search: Subscription,
+    _settings: Vec<Subscription>,
 }
 
 impl Demo {
@@ -63,6 +64,17 @@ impl Demo {
                 cx.notify();
             }
         });
+        let prefs = Prefs::new(window, cx);
+        let changed = |_: &mut Self, _, event: &InputEvent, cx: &mut Context<Self>| {
+            if let InputEvent::Change = event {
+                cx.notify();
+            }
+        };
+        let _settings = vec![
+            cx.subscribe(&prefs.search, changed),
+            cx.subscribe(&prefs.wrapper, changed),
+            cx.observe(&prefs.memory, |_, _, cx| cx.notify()),
+        ];
         let rows = |items: &[Item]| {
             items
                 .iter()
@@ -90,8 +102,9 @@ impl Demo {
             log: None,
             modal: None,
             modal_serial: 0,
-            prefs: Prefs::new(window, cx),
+            prefs,
             _search,
+            _settings,
         }
     }
 

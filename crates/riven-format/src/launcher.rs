@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::common::Loader;
 
 /// `<config>/riven/settings.json` — launcher-wide preferences and launch defaults.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Settings {
     #[serde(default)]
     pub appearance: Appearance,
@@ -41,6 +41,106 @@ pub struct Settings {
     /// The first-run setup was finished or skipped.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub onboarded: bool,
+    #[serde(default, skip_serializing_if = "WhilePlaying::is_default")]
+    pub while_playing: WhilePlaying,
+    /// Zips an instance's worlds before a pack update changes its files.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub backup_worlds: bool,
+    /// How many of those copies each world keeps.
+    #[serde(
+        default = "default_backup_copies",
+        skip_serializing_if = "is_default_backup_copies"
+    )]
+    pub backup_copies: u32,
+    #[serde(default, skip_serializing_if = "DiscordStatus::is_default")]
+    pub discord: DiscordStatus,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            appearance: Default::default(),
+            language: Default::default(),
+            developer_mode: Default::default(),
+            reduce_motion: Default::default(),
+            launch: Default::default(),
+            selected_instance: Default::default(),
+            selected_account: Default::default(),
+            recent_projects: Default::default(),
+            dev_panel: Default::default(),
+            manual_updates: Default::default(),
+            bxid_off: Default::default(),
+            alert_sound_off: Default::default(),
+            skins_agent_off: Default::default(),
+            onboarded: Default::default(),
+            while_playing: Default::default(),
+            backup_worlds: Default::default(),
+            backup_copies: default_backup_copies(),
+            discord: Default::default(),
+        }
+    }
+}
+
+/// What Discord shows on the player's profile while a game runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct DiscordStatus {
+    #[serde(default = "yes")]
+    pub on: bool,
+    /// The instance's name instead of only "Minecraft".
+    #[serde(default = "yes")]
+    pub pack: bool,
+    /// The Minecraft version and loader.
+    #[serde(default = "yes")]
+    pub version: bool,
+    /// A singleplayer world or the server's address.
+    #[serde(default)]
+    pub place: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Default for DiscordStatus {
+    fn default() -> Self {
+        Self {
+            on: true,
+            pack: true,
+            version: true,
+            place: false,
+        }
+    }
+}
+
+impl DiscordStatus {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+fn default_backup_copies() -> u32 {
+    3
+}
+
+fn is_default_backup_copies(n: &u32) -> bool {
+    *n == default_backup_copies()
+}
+
+/// What the launcher window does while a game it started runs; a crash always brings it back.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WhilePlaying {
+    #[default]
+    Keep,
+    Minimize,
+    /// Minimized while the game runs, shown again once it exits.
+    MinimizeUntilExit,
+}
+
+impl WhilePlaying {
+    fn is_default(&self) -> bool {
+        *self == Self::Keep
+    }
 }
 
 /// The developer section's panels: the bottom one (Problems, Output, Game log) and the side ones.
@@ -197,13 +297,19 @@ pub struct GameWindow {
     pub fullscreen: bool,
 }
 
-/// Commands run around the game: before it, after it exits, and Linux tools it starts through.
+/// Commands run around the game: before it, after it exits, what it starts through and its environment.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct LaunchCommands {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pre_launch: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub post_exit: Option<String>,
+    /// A command the game starts through, such as `prime-run`; split on whitespace.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrapper: Option<String>,
+    /// Environment variables the game gets on top of the launcher's.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub env: std::collections::BTreeMap<String, String>,
     /// Starts the game through `mangohud` (Linux).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub mangohud: bool,

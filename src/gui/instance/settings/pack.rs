@@ -109,8 +109,11 @@ impl InstanceSettings {
                     let newer = newer.clone();
                     AppState::global(cx).update(cx, |s, cx| {
                         match newer {
-                            Some(version) => s.modpack_updates.insert(id, version),
-                            None => s.modpack_updates.remove(&id),
+                            Some(version) => s.pack_updates.insert(
+                                id,
+                                crate::gui::common::session::PackUpdate::Upstream(version),
+                            ),
+                            None => s.pack_updates.remove(&id),
                         };
                         cx.notify();
                     });
@@ -149,7 +152,7 @@ impl InstanceSettings {
         let id = self.id.clone();
         if pack.upstream.is_some() && Self::group_changes(pack).is_empty() {
             AppState::global(cx).update(cx, |s, cx| {
-                s.update_modpack(&id, cx);
+                s.update_pack(&id, cx);
                 s.close_modal(cx);
             });
             return;
@@ -205,9 +208,9 @@ impl InstanceSettings {
         let latest = match (&pack.remote, &pack.upstream) {
             (Remote::Ready(_), Some(_)) => AppState::global(cx)
                 .read(cx)
-                .modpack_updates
+                .pack_updates
                 .get(&self.id)
-                .map(|v| v.number.clone()),
+                .map(|v| v.version().to_owned()),
             (Remote::Ready(release), None) => Some(release.version.clone()),
             _ => None,
         };

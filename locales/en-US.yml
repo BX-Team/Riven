@@ -194,6 +194,10 @@ launch:
   pack_current: Pack up to date
   pack_newer: "%{version} is out"
   update_pack: Update
+  update_title: "Version %{version} is out"
+  update_body: "You can update the pack “%{name}” before it starts."
+  update_skip: Play without updating
+  update_apply: Update
   cancel: Cancel
   cancelled: Cancelled
   cancelled_launch: "Launch of %{name} cancelled"
@@ -213,6 +217,7 @@ launch:
     sign_in: Signing in to Microsoft
     pack: Checking the pack for updates
     convert: Preparing the Modrinth pack
+    backup: Backing up worlds
     pack_download: Downloading pack files
     pack_install: Installing pack files
     metadata: Reading version info
@@ -267,13 +272,13 @@ accounts:
   active: Active
   use: Use
 bxid:
-  sound: Launcher sound
-  sound_hint: A short sound for friend requests and invites; silent while you are set to Do not disturb
+  sound: "Invite sound"
+  sound_hint: "Friend requests and invites; silent in Do not disturb"
   sound_test: Play the sound
   skins: BX ID skins in the game
-  skins_hint: Riven players see each other's skins, and offline accounts can join a friend's LAN world. From the next start of the game
+  skins_hint: "Riven players see each other's skins, and offline accounts can join a friend's LAN world"
   enabled: Friends and playing together
-  enabled_hint: BX ID sign-in, friends, presence and shared worlds. Off, Riven connects to none of it and only plays
+  enabled_hint: "BX ID sign-in, online status and shared worlds. Off, Riven only starts the game"
   sign_in: Sign in with BX ID
   sign_out: Sign out
   hint: Check that bxteam.org shows the same code, then approve the sign-in there.
@@ -289,6 +294,8 @@ bxid:
     offline: No connection
     offline_hint: Riven cannot reach BX Team. Check your internet connection and try again.
     other: Could not sign in
+  off_note: "BX ID is off: sign-in, friends, skins and invites are hidden. Minecraft accounts work as usual."
+  profile: "Profile"
 friends:
   access:
     title: Who can join your world
@@ -381,6 +388,12 @@ skin:
   no_dir: Riven has no data folder to keep skins in
 settings:
   general: General
+  game: Game
+  accounts: Accounts
+  bxid: BX ID
+  storage: Storage
+  about: About
+  back: Library
   language: Language
   system: System
   theme_mode: Appearance
@@ -388,31 +401,82 @@ settings:
   theme_dark: Dark
   dark_theme: Dark theme
   light_theme: Light theme
-  java: Java and memory
-  java_path: Java executable
-  java_path_hint: Java found on this computer; Automatic downloads the one the Minecraft version needs
+  animations: Animations
+  animations_hint: Smooth hover, switches and opening panels
+  while_playing: While playing
+  launcher_window: Launcher window
+  launcher_window_hint: Comes back by itself if the game crashes
+  window_keep: Keep
+  window_minimize: Minimize
+  developer_mode: Developer mode
+  developer_mode_hint: Pack projects, releases and Git
+  java_path: Java version
   jvm_args: JVM arguments
+  jvm_args_hint: "separated by spaces"
+  remove_java: Remove
   memory: Memory
   memory_min: Minimum
   memory_max: Maximum
   window: Game window
   window_width: Width
   window_height: Height
-  window_fullscreen: Start fullscreen
-  advanced: Advanced
-  developer_mode: Developer mode
-  developer_mode_hint: Shows the developer section for pack projects, releases and Git
-  back: Library
-  launch: Launch
-  accounts: Accounts
-  folders: Folders
-  about: About
-  theme_mode_hint: "“System” follows the light or dark mode of the OS"
-  animations: Animations
-  animations_hint: Smooth hover, switches and opening panels
-  jvm_args_hint: Added to every launch, separated by spaces
-  pre_launch_hint: "A shell command (sh, cmd on Windows) run in the game folder with INST_ID and INST_MC_DIR set. The launch waits for it; a failure stops the launch"
-  post_exit_hint: "Runs the same way after the game exits; a failure is only logged"
+  window_fullscreen: Fullscreen
+  wrapper: Wrapper
+  env: Environment variables
+  accounts_title: Minecraft accounts
+  game_description: Defaults for every instance. An instance can override any group in its own settings.
+  accounts_description: Which account the game starts with. BX ID and friends are on the next page.
+  bxid_description: "Friends, playing together and skins."
+  search: Search settings
+  found: "Found: %{n}"
+  nothing_found: Nothing found
+  off: off
+  restore_after_exit: Bring back after the game exits
+  window_size: Window size
+  window_custom: Custom
+  pre_launch_example: e.g. ./sync-config.sh
+  wrapper_example: "e.g. mangohud gamemoderun"
+  post_exit_example: e.g. ./backup.sh
+  env_name: NAME
+  env_value: value
+  env_add: Add
+  env_remove: Remove
+  data_folder: Riven data folder
+  used: Used
+  appearance: "Appearance"
+  launcher: "Launcher"
+  discord: "Discord status"
+  theme_names: "Theme: Graphite, Night, Moss, Ember, Day, Paper"
+  whats_new: "What's new"
+  discord_search: "Discord status (Rich Presence)"
+  memory_search: "Memory (RAM)"
+  java_custom_search: "Path to Java"
+  downloaded_java_search: "Downloaded Java (remove)"
+  tools_search: "MangoHud, GameMode — through the wrapper"
+  wrapper_search: "Wrapper (prime-run)"
+  clear_cache_search: "Clear the cache"
+  clear_logs_search: "Clear the logs"
+  dark_theme_hint: "Dark theme — when the system is in dark mode"
+  light_theme_hint: "Light theme — when the system is in light mode"
+  discord_show: "Show what I'm playing"
+  discord_show_hint: "Needs Discord running on this computer"
+  discord_pack: "Pack name"
+  discord_pack_hint: "Instead of just “Minecraft”"
+  discord_version: "Version and loader"
+  discord_version_hint: "Such as 1.21.4 · Fabric"
+  discord_place: "Where I play"
+  discord_place_hint: "A singleplayer world or the server address"
+  discord_address: "[address]"
+  discord_preview: "What friends see"
+  discord_playing: "Playing"
+  discord_pack_example: "[Pack name]"
+  memory_for_game: "most the game gets"
+  memory_left: "Left for the system"
+  memory_ram: "%{amount} RAM"
+  memory_warn: "Over half the RAM: the system and browser may run short"
+  java_own: "Downloaded by Riven · %{size}"
+  window_full: "Full screen"
+  step_game: "Game"
 new_instance:
   drop: Drop to install the pack
   title: New instance
@@ -518,27 +582,32 @@ instance_settings:
   pack_applying: Updating the pack…
   java_runtime: Java runtime
 tweaks:
-  title: Tweaks
   mangohud: MangoHud
-  mangohud_hint: An overlay with FPS, load and temperatures over the game
   gamemode: GameMode
-  gamemode_hint: Feral GameMode switches the system into game mode while you play
-  missing: "Not found: install %{command} with your package manager"
 folders:
   instances: Instances
   store: File store
   cache: Cache
   config: Settings
-  instances_hint: "Game folders: mods, saves, configs"
-  store_hint: Downloaded pack files, shared between instances
+  instances_hint: Mods, worlds, configs
+  store_hint: Pack files
   runtime: Java and game files
-  runtime_hint: Java, Minecraft libraries and assets, shared by all instances
-  cache_hint: Modrinth answers and icons; safe to clear
-  config_hint: Launcher settings and accounts
+  runtime_hint: Java, libraries, assets
+  cache_hint: Modrinth answers, icons
+  config_hint: Settings and accounts
   open: Open
   clear: Clear
   sweep: Clean up
+  logs: Logs
+  logs_hint: "All but latest.log"
+  backups: World backups
+  backups_hint: "To roll back if an update breaks a save"
   swept: "Removed %{files} files, %{size}"
+  sweep_unused: "Clean up…"
+  sweep_hint: Pack files no instance needs
+  backups_before: "Back up worlds before a pack update"
+  backups_keep: "Copies kept per instance"
+  unused: "Unused files"
 about:
   tagline: Minecraft launcher and modpack toolkit
   version: Version
@@ -549,25 +618,21 @@ about:
   renderer: Graphics
   license: License
   software: software
-  source: Source code
+  source: GitHub
   website: Website
   docs: Documentation
   discord: Discord
-  copy: Copy details
-  licenses: Licenses
-  website_hint: bxteam.org/riven
-  docs_hint: Guides and the CLI
-  discord_hint: Questions, ideas and news
-  source_hint: github.com/BX-Team/Riven
-  licenses_hint: "%{n} components"
-  copy_hint: For a bug report
+  copy: "Copy for a bug report"
   copied: Details copied
   disclaimer: Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
+  licenses_n: "Open-source licenses (%{n})"
+  licenses_search: "Open-source licenses"
 licenses:
-  title: Third-party licenses
-  description: "Riven is built on %{n} open-source components. Pick one to read its license."
+  title: "Open-source licenses"
   search: Search by name or license
   pick: Pick a component to read its license
+  all: All
+  counts: "%{n} components · %{texts} license texts"
 logs:
   current: Current
   crashes: Crash reports
@@ -594,6 +659,8 @@ confirm:
   clear_cache_body: Modrinth answers and icons are downloaded again when needed.
   sweep_store_title: Clean up the file store?
   sweep_store_body: Files no instance uses are removed. A pack that needs one again downloads it.
+  clear_logs_title: Clear the logs?
+  clear_logs_body: Logs and crash reports of earlier launches are removed from every instance. The last launch's log stays.
   delete_instance_title: "Delete %{name}?"
   delete_instance_body: "The instance folder is deleted with its worlds, configs and screenshots. This cannot be undone."
   delete_mod_title: "Delete %{name}?"
@@ -614,6 +681,9 @@ java:
   fits: Fits
   needs: "Needs Java %{major}"
   not_java: "%{path} is not a working Java"
+  add: "Add"
+  own_path_hint: "Your own Java: path to java or a JDK folder"
+  scanning_short: "Searching…"
 add_mods:
   title: Add mods
   description: "Minecraft %{minecraft} · %{loader}; dependencies are installed too"
@@ -954,19 +1024,15 @@ dev:
 update:
   whats_new: "What's new in %{version}"
   whats_new_hint: The release notes of the version you have
-  notes_show: Show
   notes_loading: Loading the release notes…
   notes_missing: This build has no release on GitHub yet
   notes_failed: "Cannot load the release notes: %{error}"
-  title: Updates
   button: Update
   percent: "%{percent}%"
   available_title: "Riven %{version} is out"
   current: "You have %{version}. Riven downloads the new version, replaces itself and restarts."
-  this: "This is Riven %{version}"
   latest: "Riven %{version} is the latest version"
   check: Check for updates
-  checking: Looking for a new version…
   check_failed: "Cannot check for updates: %{error}"
   show: Show the update
   install: Install and restart
@@ -978,8 +1044,14 @@ update:
   no_notes: This release has no notes.
   managed: This copy of Riven was installed by a package manager or Nix; update it there.
   game_running: Close the game first; restarting Riven would cut it off.
-  auto: Check for updates at startup
-  auto_hint: Asks GitHub for a new version each time Riven starts
+  auto: Check at startup
+  checking_short: "checking…"
+  checking_button: "Checking…"
+  available_short: "version %{version} is out"
+  installing_short: "installing…"
+  up_to_date: "this is the latest version"
+  checked: "last checked %{when}"
+  check_button: "Check"
 trust:
   changed_title: "The pack's signing key changed"
   changed_body: "The update of %{name} is signed with a different key than before. Trust it only if the pack's author said the key changed; otherwise the update may come from someone else, and the installed version keeps working."
@@ -1084,3 +1156,7 @@ errors:
   SKIN_NOT_PNG: A skin has to be a PNG image.
   SKIN_SIZE: "A skin is 64×64 or 64×32 pixels, not %{width}×%{height}."
   SKIN_UNKNOWN: That skin is gone.
+discord:
+  via_riven: "Playing through Riven"
+  server: "On %{address}"
+  world: "Singleplayer world"
