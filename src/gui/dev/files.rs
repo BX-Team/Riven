@@ -132,7 +132,7 @@ impl DevView {
             };
             menu.push(
                 MenuEntry::action(label, move |window, cx| {
-                    dialogs::open_new_path(
+                    dialogs::path::open_new_path(
                         view.clone(),
                         format!("{OVERRIDES}/{at}/"),
                         make_folder,
@@ -472,7 +472,7 @@ impl DevView {
                             .icon(IconName::Plus)
                             .tooltip(t!("dev.new_file"))
                             .on_click(move |_, window, cx| {
-                                dialogs::open_new_path(
+                                dialogs::path::open_new_path(
                                     new_file.clone(),
                                     format!("{OVERRIDES}/common/config/"),
                                     false,

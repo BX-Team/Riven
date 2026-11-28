@@ -8,7 +8,7 @@ use riven_format::{Entry, Group};
 use rust_i18n::t;
 
 use super::{DevView, dialogs};
-use crate::gui::shell::launch_bar;
+use crate::gui::common::labels;
 use crate::gui::widgets::dialog;
 use crate::gui::widgets::help;
 use moonglass::theme::ActiveTheme as _;
@@ -122,7 +122,7 @@ impl DevView {
                                     .icon(IconName::Settings)
                                     .tooltip(t!("dev.group_edit"))
                                     .on_click(move |_, window, cx| {
-                                        dialogs::open_group(
+                                        dialogs::group::open_group(
                                             view_edit.clone(),
                                             Some(edited.clone()),
                                             window,
@@ -212,7 +212,7 @@ impl DevView {
                 t!("dev.loader").to_string(),
                 format!(
                     "{} {}",
-                    launch_bar::loader_display(project.loader.kind),
+                    labels::loader_display(project.loader.kind),
                     project.loader.version
                 ),
             ))
@@ -233,7 +233,7 @@ impl DevView {
                             .icon(IconName::Plus)
                             .label(t!("dev.group_add"))
                             .on_click(move |_, window, cx| {
-                                dialogs::open_group(add.clone(), None, window, cx)
+                                dialogs::group::open_group(add.clone(), None, window, cx)
                             }),
                     ),
             )

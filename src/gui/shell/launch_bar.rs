@@ -8,146 +8,28 @@ use gpui::{
 };
 use gpui_base::Popover;
 
+use crate::gui::accounts;
 use crate::gui::instance::quick_play::QuickMenu;
-use riven_format::{Account, AccountKind, Instance};
+use riven_format::{Account, AccountKind};
 use riven_launch::game::{QuickPlay, Stage};
 use rust_i18n::t;
 
+use crate::gui::accounts::microsoft;
+use crate::gui::accounts::offline;
 use crate::gui::accounts::skin;
 use crate::gui::common::assets;
+use crate::gui::common::labels;
 use crate::gui::common::session::{Phase, Session};
-use crate::gui::common::sharp;
 use crate::gui::common::state::AppState;
-use crate::gui::common::time;
 use crate::gui::instance::crash;
+use crate::gui::play::panel;
+use crate::gui::play::pill;
 use crate::gui::widgets::dialog;
+use crate::gui::widgets::tiles;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
-    self, Button, ButtonSize, IconName, UiText as _, W_SEMIBOLD, h_flex, icon, tile, v_flex,
+    self, Button, ButtonSize, IconName, UiText as _, W_SEMIBOLD, h_flex, icon, v_flex,
 };
-
-/// Initials for an instance tile: "VideCraft: Create" → "VC".
-pub fn initials(name: &str) -> SharedString {
-    let letters: String = name
-        .split(|c: char| !c.is_alphanumeric())
-        .filter_map(|w| w.chars().next())
-        .take(2)
-        .collect();
-    letters.to_uppercase().into()
-}
-
-/// An account's picture: the head of its skin once fetched, or its initials on a tile.
-pub fn account_tile(name: &str, id: Option<&str>, size: f32, radius: f32, cx: &App) -> gpui::Div {
-    let skin = id.and_then(|id| AppState::global(cx).read(cx).skins.get(id).cloned());
-    match skin {
-        Some(path) => div()
-            .size(px(size))
-            .flex_none()
-            .rounded(px(radius))
-            .overflow_hidden()
-            .child(gpui::img(path).size_full()),
-        None => tile(initials(name), size, radius, cx),
-    }
-}
-
-/// A BX ID's picture as picked on the site, once fetched, or its initials on a tile.
-pub fn picture_tile(name: &str, url: Option<&str>, size: f32, radius: f32, cx: &App) -> gpui::Div {
-    let picture = url.and_then(|url| AppState::global(cx).read(cx).pictures.get(url).cloned());
-    match picture {
-        // Rounded on the image itself: a parent's overflow_hidden does not clip an img to its corners.
-        Some(path) => div().size(px(size)).flex_none().child(
-            gpui::img(sharp::image(path, size))
-                .size(px(size))
-                .rounded(px(radius)),
-        ),
-        None => tile(initials(name), size, radius, cx),
-    }
-}
-
-/// Which head an account shows: a Microsoft one its own, an offline one its nick's skin while this BX ID holds it.
-pub fn account_head(account: &Account, cx: &App) -> Option<String> {
-    match account.kind {
-        AccountKind::Microsoft => Some(account.id.clone()),
-        AccountKind::Offline => {
-            if !crate::gui::play::PlayState::global(cx)
-                .read(cx)
-                .owns(&account.name)
-            {
-                return None;
-            }
-            let key = format!("nick:{}", account.name.to_ascii_lowercase());
-            AppState::global(cx)
-                .read(cx)
-                .skins
-                .contains_key(&key)
-                .then_some(key)
-        }
-    }
-}
-
-/// An instance's picture: its icon, or its initials on a tile.
-pub fn instance_tile(
-    name: &str,
-    icon: Option<&std::path::PathBuf>,
-    size: f32,
-    radius: f32,
-    cx: &App,
-) -> AnyElement {
-    match icon {
-        Some(path) => gpui::img(sharp::image(path.clone(), size))
-            .size(px(size))
-            .flex_none()
-            .rounded(px(radius))
-            .into_any_element(),
-        None => tile(initials(name), size, radius, cx)
-            .text_color(cx.theme().colors.accent)
-            .text_size(px((size * 0.32).max(11.)))
-            .into_any_element(),
-    }
-}
-
-pub fn loader_display(kind: riven_format::LoaderKind) -> &'static str {
-    match kind {
-        riven_format::LoaderKind::Fabric => "Fabric",
-        riven_format::LoaderKind::Quilt => "Quilt",
-        riven_format::LoaderKind::Forge => "Forge",
-        riven_format::LoaderKind::NeoForge => "NeoForge",
-    }
-}
-
-pub fn loader_label(instance: &Instance) -> String {
-    match &instance.loader {
-        Some(loader) => format!(
-            "{} · {} {}",
-            instance.minecraft,
-            loader_display(loader.kind),
-            loader.version
-        ),
-        None => format!("{} · {}", instance.minecraft, t!("instance.vanilla")),
-    }
-}
-
-/// "3 h 12 min played · yesterday", or none for an instance never started.
-pub fn played(instance: &Instance) -> Option<String> {
-    if instance.play_seconds == 0 && instance.last_played.is_none() {
-        return None;
-    }
-    let minutes = instance.play_seconds / 60;
-    let total = match minutes {
-        0 => t!("time.under_minute"),
-        1..60 => t!("time.minutes", m = minutes),
-        _ => t!("time.hours_minutes", h = minutes / 60, m = minutes % 60),
-    };
-    let last = instance
-        .last_played
-        .as_deref()
-        .and_then(riven_launch::parse_rfc3339)
-        .map(|secs| time::ago(std::time::UNIX_EPOCH + Duration::from_secs(secs)));
-    Some(match last {
-        Some(last) => t!("launch.played_last", total = total, last = last).into(),
-        None => t!("launch.played", total = total).into(),
-    })
-}
 
 pub fn selected_account(st: &AppState) -> Option<Account> {
     st.settings
@@ -167,24 +49,8 @@ pub fn launch(id: &str, quick_play: Option<QuickPlay>, window: &mut Window, cx: 
     }
     match selected_account(st) {
         Some(account) => state.update(cx, |s, cx| s.play(id, account, quick_play, cx)),
-        None => dialog::open_add_offline(window, cx),
+        None => offline::open_add_offline(window, cx),
     }
-}
-
-pub fn stage_label(stage: Stage) -> String {
-    match stage {
-        Stage::SignIn => t!("launch.stage.sign_in"),
-        Stage::Pack => t!("launch.stage.pack"),
-        Stage::Convert => t!("launch.stage.convert"),
-        Stage::PackDownload => t!("launch.stage.pack_download"),
-        Stage::PackInstall => t!("launch.stage.pack_install"),
-        Stage::Metadata => t!("launch.stage.metadata"),
-        Stage::Java => t!("launch.stage.java"),
-        Stage::Game => t!("launch.stage.game"),
-        Stage::Loader => t!("launch.stage.loader"),
-        Stage::Starting => t!("launch.stage.starting"),
-    }
-    .into()
 }
 
 fn megabytes(bytes: u64) -> String {
@@ -319,7 +185,7 @@ pub fn progress_card(id: &str, window: &mut Window, cx: &mut App) -> Option<AnyE
                             .truncate()
                             .font_weight(W_SEMIBOLD)
                             .text_size(px(15.))
-                            .child(stage_label(stage)),
+                            .child(labels::stage_label(stage)),
                     )
                     .child(
                         div()
@@ -425,7 +291,7 @@ fn status(
                 .child(
                     h_flex()
                         .gap(px(8.))
-                        .child(line(stage_label(*stage), c.text2).flex_1())
+                        .child(line(labels::stage_label(*stage), c.text2).flex_1())
                         .child(
                             div()
                                 .flex_none()
@@ -597,7 +463,7 @@ pub fn render(
         .as_ref()
         .is_some_and(|p| matches!(p, Phase::Working { .. } | Phase::Running { .. }));
     let working = matches!(phase, Some(Phase::Working { .. }));
-    let shared = crate::gui::play::session_status(id, cx).filter(|_| !working);
+    let shared = pill::session_status(id, cx).filter(|_| !working);
     let status = if let Some(shared) = shared {
         shared
     } else {
@@ -608,7 +474,7 @@ pub fn render(
                 phase,
                 (notice, crash),
                 pack.map(|p| (p, newer.clone(), changes)),
-                played(&instance),
+                labels::played(&instance),
                 window,
                 cx,
             ),
@@ -638,7 +504,13 @@ pub fn render(
                 .flex_basis(px(0.))
                 .min_w_0()
                 .gap(px(12.))
-                .child(instance_tile(&instance.name, st.icons.get(id), 44., 9., cx))
+                .child(tiles::instance_tile(
+                    &instance.name,
+                    st.icons.get(id),
+                    44.,
+                    9.,
+                    cx,
+                ))
                 .child(
                     v_flex()
                         .min_w_0()
@@ -655,7 +527,7 @@ pub fn render(
                                 .text_size(px(12.))
                                 .text_color(c.muted)
                                 .truncate()
-                                .child(loader_label(&instance)),
+                                .child(labels::loader_label(&instance)),
                         ),
                 ),
         )
@@ -689,7 +561,7 @@ pub fn render(
                             }),
                     )
                 })
-                .children(crate::gui::play::friends_stack(cx))
+                .children(panel::friends_stack(cx))
                 .child(account_button(state, account.as_ref(), cx))
                 .child(button),
         )
@@ -713,9 +585,9 @@ fn account_button(
         .rounded(px(8.))
         .gap(px(8.))
         .child(
-            account_tile(
+            tiles::account_tile(
                 &name,
-                account.and_then(|a| account_head(a, cx)).as_deref(),
+                account.and_then(|a| tiles::account_head(a, cx)).as_deref(),
                 22.,
                 5.,
                 cx,
@@ -826,15 +698,20 @@ fn accounts_panel(
                             picked.update(cx, |p, cx| p.dismiss(window, cx));
                         })
                         .child(
-                            account_tile(&a.name, account_head(a, cx).as_deref(), 36., 6., cx).map(
-                                |t| {
-                                    if active {
-                                        t.bg(c.muted.opacity(0.3))
-                                    } else {
-                                        t.text_color(c.text2)
-                                    }
-                                },
-                            ),
+                            tiles::account_tile(
+                                &a.name,
+                                tiles::account_head(a, cx).as_deref(),
+                                36.,
+                                6.,
+                                cx,
+                            )
+                            .map(|t| {
+                                if active {
+                                    t.bg(c.muted.opacity(0.3))
+                                } else {
+                                    t.text_color(c.text2)
+                                }
+                            }),
                         )
                         .child(
                             v_flex()
@@ -888,7 +765,7 @@ fn accounts_panel(
                                         .on_click(move |_, window, cx| {
                                             cx.stop_propagation();
                                             dismiss.update(cx, |p, cx| p.dismiss(window, cx));
-                                            dialog::confirm_remove_account(
+                                            accounts::confirm_remove_account(
                                                 remove_id.clone(),
                                                 remove_name.clone(),
                                                 cx,
@@ -917,7 +794,7 @@ fn accounts_panel(
                             let popover = popover.clone();
                             move |_, window, cx| {
                                 popover.update(cx, |p, cx| p.dismiss(window, cx));
-                                dialog::open_add_microsoft(cx)
+                                microsoft::open_add_microsoft(cx)
                             }
                         }),
                 )
@@ -929,7 +806,7 @@ fn accounts_panel(
                         .label(t!("accounts.add_offline"))
                         .on_click(move |_, window, cx| {
                             popover.update(cx, |p, cx| p.dismiss(window, cx));
-                            dialog::open_add_offline(window, cx)
+                            offline::open_add_offline(window, cx)
                         }),
                 ),
         )

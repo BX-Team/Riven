@@ -9,9 +9,9 @@ use rust_i18n::t;
 
 use super::git::{GitOp, Repo};
 use super::{Activity, Check, DevView, Panel, Tab, Updates, dialogs, display_path};
+use crate::gui::common::labels;
 use crate::gui::common::session::Phase;
 use crate::gui::common::state::{AppState, Route};
-use crate::gui::shell::launch_bar;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     ActionMenu, Button, ButtonSize, IconName, MenuEntry, h_flex, icon, motion, tooltip, v_flex,
@@ -72,33 +72,33 @@ impl DevView {
         let create = view.clone();
         entries.push(
             MenuEntry::action(t!("dev.create"), move |window, cx| {
-                dialogs::open_create(create.clone(), window, cx)
+                dialogs::create::open_create(create.clone(), window, cx)
             })
             .icon(IconName::Plus),
         );
         for (origin, label, icon) in [
             (
-                dialogs::Origin::Mrpack,
+                dialogs::new_from::Origin::Mrpack,
                 t!("dev.from_mrpack"),
                 IconName::Package,
             ),
             (
-                dialogs::Origin::Packwiz,
+                dialogs::new_from::Origin::Packwiz,
                 t!("dev.from_packwiz"),
                 IconName::Package,
             ),
             (
-                dialogs::Origin::Clone,
+                dialogs::new_from::Origin::Clone,
                 t!("dev.from_clone"),
                 IconName::Terminal,
             ),
         ] {
             let view = view.clone();
             let entry = MenuEntry::action(label, move |window, cx| {
-                dialogs::open_new_from(view.clone(), origin, window, cx)
+                dialogs::new_from::open_new_from(view.clone(), origin, window, cx)
             })
             .icon(icon);
-            entries.push(if origin == dialogs::Origin::Clone {
+            entries.push(if origin == dialogs::new_from::Origin::Clone {
                 entry.disabled(!self.git.installed)
             } else {
                 entry
@@ -159,7 +159,7 @@ impl DevView {
         entries.push(MenuEntry::Separator);
         entries.push(
             MenuEntry::action(t!("dev.git_new_branch"), move |window, cx| {
-                dialogs::open_new_branch(view.clone(), window, cx)
+                dialogs::branch::open_new_branch(view.clone(), window, cx)
             })
             .icon(IconName::Plus)
             .disabled(busy),
@@ -555,7 +555,7 @@ impl DevView {
             format!(
                 "{} · {} {}",
                 p.minecraft,
-                launch_bar::loader_display(p.loader.kind),
+                labels::loader_display(p.loader.kind),
                 p.loader.version
             )
         });
@@ -624,9 +624,7 @@ impl DevView {
                         )
                         .to_string(),
                     ),
-                    Some(Phase::Working { stage, .. }) => {
-                        (c.accent, launch_bar::stage_label(*stage))
-                    }
+                    Some(Phase::Working { stage, .. }) => (c.accent, labels::stage_label(*stage)),
                     Some(Phase::Failed(_)) => (
                         moonglass::theme::danger(),
                         t!("dev.test_failed").to_string(),

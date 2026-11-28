@@ -1,6 +1,8 @@
 pub mod assets;
 pub mod clipboard;
+pub mod labels;
 pub mod links;
+pub mod meta;
 pub mod pick;
 pub mod runtime;
 pub mod session;

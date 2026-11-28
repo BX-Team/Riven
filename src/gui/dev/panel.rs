@@ -8,11 +8,11 @@ use riven_format::DevPanel;
 use rust_i18n::t;
 
 use super::{Check, DevView, Panel, Tab};
+use crate::gui::common::labels;
 use crate::gui::common::session::Phase;
 use crate::gui::common::state::AppState;
 use crate::gui::instance::logs;
 use crate::gui::instance::logs::display_line;
-use crate::gui::shell::launch_bar;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, IconName, h_flex, icon, motion, scrollbar, v_flex};
 
@@ -160,7 +160,7 @@ impl DevView {
                     return row;
                 }
                 let (spin, color, text) = match phase {
-                    Phase::Working { stage, .. } => (true, c.muted, launch_bar::stage_label(stage)),
+                    Phase::Working { stage, .. } => (true, c.muted, labels::stage_label(stage)),
                     Phase::Running { pid, .. } => (
                         false,
                         c.muted,

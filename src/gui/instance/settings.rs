@@ -16,16 +16,18 @@ use riven_sync::remote;
 use riven_sync::update::Request;
 use rust_i18n::t;
 
+use crate::gui::common::labels;
+use crate::gui::common::meta;
 use crate::gui::common::pick;
 use crate::gui::common::runtime;
 use crate::gui::common::session;
 use crate::gui::common::state::AppState;
 use crate::gui::settings::Tweak;
-use crate::gui::shell::launch_bar;
 use crate::gui::widgets::dialog;
 use crate::gui::widgets::help;
 use crate::gui::widgets::java_picker::JavaPicker;
 use crate::gui::widgets::memory_slider::MemorySlider;
+use crate::gui::widgets::tiles;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     self, Button, ButtonSize, Dropdown, IconName, MenuItem, Section, Switch, TextArea, TextField,
@@ -327,7 +329,7 @@ impl InstanceSettings {
         let minecraft = self.instance.minecraft.clone();
         cx.spawn(async move |this, cx| {
             let builds = runtime::spawn(async move {
-                dialog::game_meta()
+                meta::game_meta()
                     .loader_versions(loader.kind, &minecraft)
                     .await
             })
@@ -373,7 +375,7 @@ impl InstanceSettings {
 
     fn load_releases(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            let releases = runtime::spawn(async { dialog::game_meta().minecraft_releases().await })
+            let releases = runtime::spawn(async { meta::game_meta().minecraft_releases().await })
                 .await
                 .ok()
                 .and_then(Result::ok)
@@ -400,7 +402,7 @@ impl InstanceSettings {
             let mc = minecraft.clone();
             let found = runtime::spawn(async move {
                 match loader {
-                    Some(kind) => dialog::game_meta()
+                    Some(kind) => meta::game_meta()
                         .loader_version(kind, &mc)
                         .await
                         .map(|version| Some(Loader { kind, version }))
@@ -550,13 +552,13 @@ impl InstanceSettings {
         let played = AppState::global(cx)
             .read(cx)
             .instance(&self.id)
-            .and_then(launch_bar::played);
+            .and_then(labels::played);
         let version: AnyElement = if self.from_pack {
             div()
                 .text_color(c.muted)
                 .child(format!(
                     "{} · {}",
-                    launch_bar::loader_label(&self.instance),
+                    labels::loader_label(&self.instance),
                     t!("instance_settings.set_by_pack")
                 ))
                 .into_any_element()
@@ -573,7 +575,7 @@ impl InstanceSettings {
             let loaders = LOADERS
                 .iter()
                 .enumerate()
-                .map(|(i, l)| MenuItem::new(i.to_string(), dialog::loader_label(*l)))
+                .map(|(i, l)| MenuItem::new(i.to_string(), labels::loader_or_vanilla(*l)))
                 .collect();
             let pick_mc = cx.entity().downgrade();
             let pick_loader = pick_mc.clone();
@@ -648,7 +650,7 @@ impl InstanceSettings {
         let pack_icon = self.store.has_pack_icon(&self.id);
         let icon_row = h_flex()
             .gap(px(10.))
-            .child(launch_bar::instance_tile(
+            .child(tiles::instance_tile(
                 &self.instance.name,
                 icon_path.as_ref(),
                 40.,

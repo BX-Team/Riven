@@ -14,6 +14,7 @@ use riven_play::skins::SkinModel;
 use rust_i18n::t;
 use sha2::Digest as _;
 
+use crate::gui::accounts::bxid;
 use crate::gui::common::pick;
 use crate::gui::common::runtime;
 use crate::gui::common::state::AppState;
@@ -540,7 +541,7 @@ impl Render for SkinDialog {
                 .primary()
                 .size(ButtonSize::Md)
                 .label(t!("bxid.sign_in"))
-                .on_click(|_, _, cx| crate::gui::play::open_sign_in(None, cx));
+                .on_click(|_, _, cx| bxid::open_sign_in(None, cx));
             return dialog_shell(title, description, body, vec![cancel(), sign_in], cx);
         }
         if self.target == Target::Nick && !self.holds(cx) {

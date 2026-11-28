@@ -25,13 +25,13 @@ use tokio::sync::mpsc;
 
 use super::InstanceView;
 use super::mods;
+use crate::gui::common::labels;
 use crate::gui::common::pick;
 use crate::gui::common::runtime;
 use crate::gui::common::sharp;
 use crate::gui::common::state::AppState;
 use crate::gui::common::time;
 use crate::gui::dev::{DevView, kind_label};
-use crate::gui::shell::launch_bar;
 use crate::gui::widgets::dialog;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
@@ -1581,7 +1581,7 @@ impl Render for AddMods {
             Some(target) if self.kind == Kind::Mod => t!(
                 "add_mods.description",
                 minecraft = target.minecraft,
-                loader = launch_bar::loader_display(target.loader)
+                loader = labels::loader_display(target.loader)
             ),
             Some(target) => t!("add_content.description", minecraft = target.minecraft),
             None => t!("mods.needs_loader"),

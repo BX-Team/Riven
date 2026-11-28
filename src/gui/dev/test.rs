@@ -104,7 +104,7 @@ impl DevView {
                         .tooltip(t!("dev.pull_hint"))
                         .disabled(busy)
                         .on_click(move |_, window, cx| {
-                            dialogs::open_pull(view.clone(), window, cx)
+                            dialogs::pull::open_pull(view.clone(), window, cx)
                         }),
                 )
             })

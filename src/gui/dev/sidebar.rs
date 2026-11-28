@@ -230,7 +230,7 @@ impl DevView {
                         .tooltip(t!("dev.group_add"))
                         .on_click(move |_, window, cx| {
                             cx.stop_propagation();
-                            dialogs::open_group(new_group.clone(), None, window, cx)
+                            dialogs::group::open_group(new_group.clone(), None, window, cx)
                         })
                         .into_any_element(),
                 ),

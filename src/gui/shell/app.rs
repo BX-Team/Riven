@@ -16,6 +16,8 @@ use crate::gui::dev::DevView;
 use crate::gui::instance::InstanceView;
 use crate::gui::instance::create;
 use crate::gui::instance::settings;
+use crate::gui::play::invites;
+use crate::gui::play::panel;
 use crate::gui::settings::SettingsView;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
@@ -73,7 +75,7 @@ impl RivenApp {
             cx.notify();
         });
         let settings = cx.new(|cx| SettingsView::new(window, cx));
-        crate::gui::play::FriendsPanel::init(window, cx);
+        panel::FriendsPanel::init(window, cx);
         // The launch bar shows the shared world and the friend's world the player is in.
         cx.observe(&crate::gui::play::PlayState::global(cx), |_, _, cx| {
             cx.notify()
@@ -600,7 +602,7 @@ impl Render for RivenApp {
             });
         }
         let toast_bottom = if bar.is_some() { 88. } else { 16. };
-        let (invites, invites_room) = crate::gui::play::invite_cards(window, cx);
+        let (invites, invites_room) = invites::invite_cards(window, cx);
         let toasts = moonglass::toast::render(toast_bottom + invites_room, window, cx);
         let state = self.state.clone();
         let back = self.state.clone();

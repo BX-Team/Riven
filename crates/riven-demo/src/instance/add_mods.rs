@@ -9,8 +9,9 @@ use moonglass::theme::ActiveTheme as _;
 use moonglass::toast::ToastKind;
 use moonglass::{Button, IconName, TextField, W_SEMIBOLD, h_flex, v_flex};
 
-use crate::app::{Demo, Kind};
 use crate::data::INSTANCES;
+use crate::instance::Kind;
+use crate::shell::app::Demo;
 
 /// The Add dialog over a made-up "Modrinth": search, install, and the file shows up in the list.
 pub struct AddDialog {

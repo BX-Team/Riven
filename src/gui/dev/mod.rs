@@ -643,7 +643,7 @@ impl DevView {
                     }
                     Ok(plan) => {
                         let view = cx.entity().downgrade();
-                        dialogs::open_preview(title, plan, view, window, cx);
+                        dialogs::preview::open_preview(title, plan, view, window, cx);
                     }
                     Err(e) => this.error = Some(e.to_string().into()),
                 }
@@ -988,7 +988,7 @@ impl DevView {
                         .icon(IconName::Plus)
                         .label(t!("dev.create"))
                         .on_click(move |_, window, cx| {
-                            dialogs::open_create(view.clone(), window, cx)
+                            dialogs::create::open_create(view.clone(), window, cx)
                         }),
                 ),
         )

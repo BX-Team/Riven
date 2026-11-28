@@ -9,6 +9,8 @@ use gpui::{
 use riven_format::ThemeMode;
 use rust_i18n::t;
 
+use crate::gui::accounts::microsoft;
+use crate::gui::accounts::offline;
 use crate::gui::common::assets;
 use crate::gui::common::state::AppState;
 use crate::gui::instance::create;
@@ -17,6 +19,7 @@ use crate::gui::settings::{prefs, reapply_theme, theme_picker, write};
 use crate::gui::widgets::dialog;
 use crate::gui::widgets::java_picker::JavaPicker;
 use crate::gui::widgets::memory_slider::MemorySlider;
+use crate::gui::widgets::tiles;
 use moonglass::theme::{self, ActiveTheme as _};
 use moonglass::{
     Button, ButtonSize, Dropdown, IconName, MenuItem, W_SEMIBOLD, h_flex, icon, motion, v_flex,
@@ -185,8 +188,7 @@ impl Welcome {
                     .border_color(c.border)
                     .bg(c.bg)
                     .child(
-                        super::launch_bar::account_tile(&a.name, Some(&a.id), 26., 5., cx)
-                            .text_size(px(11.)),
+                        tiles::account_tile(&a.name, Some(&a.id), 26., 5., cx).text_size(px(11.)),
                     )
                     .child(
                         div()
@@ -206,7 +208,7 @@ impl Welcome {
                     .w(px(300.))
                     .label(t!("accounts.add_microsoft"))
                     .on_click(move |_, _, cx| {
-                        dialog::open_add_microsoft_then(Some(microsoft.clone()), cx)
+                        microsoft::open_add_microsoft_then(Some(microsoft.clone()), cx)
                     }),
             )
             .child(
@@ -216,7 +218,7 @@ impl Welcome {
                     .w(px(300.))
                     .label(t!("accounts.add_offline"))
                     .on_click(move |_, window, cx| {
-                        dialog::open_add_offline_then(Some(offline.clone()), window, cx)
+                        offline::open_add_offline_then(Some(offline.clone()), window, cx)
                     }),
             )
             .into_any_element()

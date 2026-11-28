@@ -20,8 +20,8 @@ use super::overview::section_head;
 use crate::gui::common::pick;
 use crate::gui::common::runtime;
 use crate::gui::instance::mods;
-use crate::gui::shell::launch_bar;
 use crate::gui::widgets::help;
+use crate::gui::widgets::tiles;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     ActionMenu, Button, ButtonSize, Dropdown, IconName, MenuEntry, MenuItem, Switch, TextArea,
@@ -440,7 +440,7 @@ impl DevView {
                             .size(px(40.))
                             .rounded(px(8.))
                             .into_any_element(),
-                        None => launch_bar::instance_tile(&ws.project.name, None, 40., 8., cx),
+                        None => tiles::instance_tile(&ws.project.name, None, 40., 8., cx),
                     })
                     .child(
                         Button::new("pack-icon")

@@ -10,7 +10,7 @@ use rust_i18n::t;
 use super::content::side_label;
 use super::entry::{Page, entry_icon, fitting, installed_version};
 use super::{Check, DevView, Edge, Tab, View};
-use crate::gui::shell::launch_bar;
+use crate::gui::common::labels;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, Dropdown, IconName, MenuItem, Switch, h_flex, icon, v_flex};
 
@@ -147,7 +147,7 @@ impl DevView {
                 t!("dev.loader").into(),
                 value(format!(
                     "{} {}",
-                    launch_bar::loader_display(p.loader.kind),
+                    labels::loader_display(p.loader.kind),
                     p.loader.version
                 )),
                 cx,

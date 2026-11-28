@@ -12,9 +12,9 @@ use moonglass::{
     caption, h_flex, icon, motion, nav_row, setting_block, setting_row, v_flex,
 };
 
-use crate::app::{DOWNLOAD_URL, Demo, Route, SIDEBAR_WIDTH};
-use crate::assets;
-use crate::memory::MemorySlider;
+use crate::common::assets;
+use crate::shell::app::{DOWNLOAD_URL, Demo, Route, SIDEBAR_WIDTH};
+use crate::widgets::memory_slider::MemorySlider;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {

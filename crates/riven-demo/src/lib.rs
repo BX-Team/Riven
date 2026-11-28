@@ -1,9 +1,9 @@
-mod add;
-mod app;
-mod assets;
+mod common;
 mod data;
-mod memory;
+mod instance;
 mod settings;
+mod shell;
+mod widgets;
 
 use gpui::{App, AppContext as _, Bounds, WindowBounds, WindowOptions, px, size};
 
@@ -13,7 +13,7 @@ const FONT: &str = "Inter Variable";
 /// Opens the launcher window on made-up data: in the browser the page's canvas, natively a window.
 pub fn run() {
     let (app, http) = application();
-    app.with_assets(assets::Assets).run(move |cx| {
+    app.with_assets(common::assets::Assets).run(move |cx| {
         if let Some(http) = http {
             cx.set_http_client(http);
         }
@@ -42,7 +42,7 @@ fn application() -> (gpui::Application, Http) {
 }
 
 fn load_font(cx: &mut App) {
-    let font = assets::font();
+    let font = common::assets::font();
     if let Err(e) = cx.text_system().add_fonts(vec![font]) {
         tracing::warn!("cannot load the demo font: {e}");
         return;
@@ -61,7 +61,7 @@ fn open(cx: &mut App) {
     };
     let opened = moonglass::open_window(options, cx, |window, cx| {
         window.set_window_title("Riven Launcher");
-        cx.new(|cx| app::Demo::new(window, cx))
+        cx.new(|cx| shell::app::Demo::new(window, cx))
     });
     if let Err(e) = opened {
         tracing::error!("cannot open the demo window: {e}");

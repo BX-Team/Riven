@@ -531,7 +531,7 @@ impl DevView {
         };
         let plan = plan.clone();
         let view = cx.entity().downgrade();
-        dialogs::open_preview(t!("dev.updates_title").into(), plan, view, window, cx);
+        dialogs::preview::open_preview(t!("dev.updates_title").into(), plan, view, window, cx);
     }
 
     pub(super) fn update_entry(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
@@ -572,7 +572,13 @@ impl DevView {
             }
             Ok(plan) => {
                 let view = cx.entity().downgrade();
-                dialogs::open_preview(t!("dev.remove_title").into(), plan, view, window, cx);
+                dialogs::preview::open_preview(
+                    t!("dev.remove_title").into(),
+                    plan,
+                    view,
+                    window,
+                    cx,
+                );
             }
             Err(e) => {
                 self.error = Some(e.to_string().into());

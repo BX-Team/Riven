@@ -8,20 +8,23 @@ pub const VANILLA: &str = "icons/loader-vanilla.svg";
 pub const USERS: &str = "icons/users.svg";
 
 const OWN: &[(&str, &[u8])] = &[
-    (LOGO, include_bytes!("../../../assets/brand/riven-128.png")),
+    (
+        LOGO,
+        include_bytes!("../../../../assets/brand/riven-128.png"),
+    ),
     (
         FABRIC,
-        include_bytes!("../../../assets/icons/loader-fabric.svg"),
+        include_bytes!("../../../../assets/icons/loader-fabric.svg"),
     ),
     (
         VANILLA,
-        include_bytes!("../../../assets/icons/loader-vanilla.svg"),
+        include_bytes!("../../../../assets/icons/loader-vanilla.svg"),
     ),
-    (USERS, include_bytes!("../../../assets/icons/users.svg")),
+    (USERS, include_bytes!("../../../../assets/icons/users.svg")),
 ];
 
 pub fn font() -> Cow<'static, [u8]> {
-    Cow::Borrowed(include_bytes!("../assets/fonts/InterVariable.ttf"))
+    Cow::Borrowed(include_bytes!("../../assets/fonts/InterVariable.ttf"))
 }
 
 /// The launcher's own pictures, then moonglass's icons.

@@ -12,16 +12,20 @@ use gpui_base::input::{InputEvent, InputState, TextareaState};
 use riven_format::{AccountKind, Settings as Prefs, ThemeMode};
 use rust_i18n::t;
 
+use crate::gui::accounts;
+use crate::gui::accounts::bxid;
+use crate::gui::accounts::microsoft;
+use crate::gui::accounts::offline;
 use crate::gui::common::assets;
 use crate::gui::common::runtime;
 use crate::gui::common::sound;
 use crate::gui::common::state::AppState;
 use crate::gui::shell::app::{SIDEBAR_WIDTH, nav_row};
-use crate::gui::shell::launch_bar;
 use crate::gui::shell::updater;
 use crate::gui::widgets::dialog;
 use crate::gui::widgets::java_picker::JavaPicker;
 use crate::gui::widgets::memory_slider::MemorySlider;
+use crate::gui::widgets::tiles;
 use moonglass::theme::{self, ActiveTheme as _};
 use moonglass::{
     self, Button, ButtonSize, Dropdown, IconName, MenuItem, Section, Switch, TextArea, TextField,
@@ -772,9 +776,9 @@ impl SettingsView {
                     .px(px(18.))
                     .py(px(12.))
                     .child(
-                        launch_bar::account_tile(
+                        tiles::account_tile(
                             &a.name,
-                            launch_bar::account_head(a, cx).as_deref(),
+                            tiles::account_head(a, cx).as_deref(),
                             36.,
                             6.,
                             cx,
@@ -820,7 +824,7 @@ impl SettingsView {
                             .icon(IconName::Trash)
                             .tooltip(t!("accounts.remove"))
                             .on_click(move |_, _, cx| {
-                                dialog::confirm_remove_account(
+                                accounts::confirm_remove_account(
                                     remove_id.clone(),
                                     remove_name.clone(),
                                     cx,
@@ -882,7 +886,7 @@ impl SettingsView {
                 })
                 .into_any_element(),
             if bxid {
-                crate::gui::play::accounts_card(cx)
+                bxid::accounts_card(cx)
             } else {
                 div().into_any_element()
             },
@@ -894,13 +898,13 @@ impl SettingsView {
                         .primary()
                         .size(ButtonSize::Md)
                         .label(t!("accounts.add_microsoft"))
-                        .on_click(|_, _, cx| dialog::open_add_microsoft(cx)),
+                        .on_click(|_, _, cx| microsoft::open_add_microsoft(cx)),
                 )
                 .child(
                     Button::new("settings-add-offline")
                         .size(ButtonSize::Md)
                         .label(t!("accounts.add_offline"))
-                        .on_click(|_, window, cx| dialog::open_add_offline(window, cx)),
+                        .on_click(|_, window, cx| offline::open_add_offline(window, cx)),
                 )
                 .into_any_element(),
         ]
