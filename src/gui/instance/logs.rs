@@ -10,8 +10,10 @@ use gpui::{
 };
 use rust_i18n::t;
 
-use super::runtime;
-use super::state::AppState;
+use crate::gui::common::runtime;
+use crate::gui::common::state::AppState;
+use crate::gui::common::time;
+use crate::gui::shell::app;
 use moonglass::theme::{ActiveTheme as _, Palette};
 use moonglass::{Button, IconName, h_flex, icon, scrollbar, scrollbars, v_flex};
 use riven_launch::logs::{LogFile, LogKind};
@@ -291,7 +293,7 @@ impl LogsView {
                     row(
                         SharedString::from(format!("log-{kind:?}-{i}")),
                         f.name.clone(),
-                        Some(super::time::ago(f.modified).to_string()),
+                        Some(time::ago(f.modified).to_string()),
                         on,
                         tint,
                         source,
@@ -461,7 +463,7 @@ impl Render for LogsView {
             (0..len).max_by_key(|&i| lines.get(i).map_or(0, |(_, l)| l.len()))
         };
         let body = if len == 0 {
-            super::app::placeholder(
+            app::placeholder(
                 IconName::Terminal,
                 t!("logs.empty_title").into(),
                 t!("logs.empty_hint").into(),

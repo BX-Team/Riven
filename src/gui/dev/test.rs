@@ -6,8 +6,10 @@ use riven_sync::update::Request;
 use rust_i18n::t;
 
 use super::{DevView, Panel, dialogs};
-use crate::gui::session::Phase;
-use crate::gui::state::{AppState, Route};
+use crate::gui::common::session;
+use crate::gui::common::session::Phase;
+use crate::gui::common::state::{AppState, Route};
+use crate::gui::shell::launch_bar;
 use moonglass::{Button, IconName, h_flex};
 
 /// The test instance id; ids made from names never contain `_`, so it cannot clash with one.
@@ -28,7 +30,7 @@ impl DevView {
         let state = AppState::global(cx);
         let (store, account) = {
             let s = state.read(cx);
-            (s.store.clone(), crate::gui::launch_bar::selected_account(s))
+            (s.store.clone(), launch_bar::selected_account(s))
         };
         let Some(store) = store else {
             return;
@@ -84,7 +86,7 @@ impl DevView {
             let s = state.read(cx);
             let session = self.test_instance().and_then(|id| s.sessions.get(&id));
             let phase = session.map(|s| s.phase.clone());
-            let cancellable = session.is_some_and(crate::gui::session::Session::cancellable);
+            let cancellable = session.is_some_and(session::Session::cancellable);
             let exists = self
                 .test_instance()
                 .is_some_and(|id| s.instance(&id).is_some());

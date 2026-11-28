@@ -15,7 +15,8 @@ use rust_i18n::t;
 use tokio::sync::mpsc;
 
 use super::{DevView, Panel, Tab};
-use crate::gui::runtime;
+use crate::gui::common::runtime;
+use crate::gui::common::time;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, IconName, TextArea, h_flex, scrollbar, v_flex};
 
@@ -778,11 +779,7 @@ impl DevView {
                         .flex_none()
                         .text_size(px(12.))
                         .text_color(c.muted)
-                        .child(format!(
-                            "{} · {}",
-                            commit.author,
-                            crate::gui::time::ago(when)
-                        )),
+                        .child(format!("{} · {}", commit.author, time::ago(when))),
                 )
                 .into_any_element(),
         )

@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use crate::gui::instance::create;
 use gpui::App;
 
 /// The loopback port the running launcher listens on for links from later launches.
@@ -162,8 +163,8 @@ pub fn handle(open: Open, cx: &mut App) {
         window.activate_window();
         match &open {
             Open::Show => {}
-            Open::Link(link) => super::new_instance::open_link(link, window, cx),
-            Open::File(path) => super::new_instance::open_file(path, window, cx),
+            Open::Link(link) => create::open_link(link, window, cx),
+            Open::File(path) => create::open_file(path, window, cx),
         }
     });
 }

@@ -8,6 +8,7 @@ use gpui::{
     Styled as _, UniformListScrollHandle, Window, div, px, uniform_list,
 };
 
+use crate::gui::common::state;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{IconName, h_flex, icon, scrollbar};
 
@@ -333,6 +334,5 @@ pub fn scan(root: &Path, tops: &[&str]) -> Vec<Node> {
 }
 
 pub fn open_menu(position: Point<Pixels>, entries: Vec<moonglass::MenuEntry>, cx: &mut App) {
-    super::state::AppState::global(cx)
-        .update(cx, |s, cx| s.open_context_menu(position, entries, cx));
+    state::AppState::global(cx).update(cx, |s, cx| s.open_context_menu(position, entries, cx));
 }

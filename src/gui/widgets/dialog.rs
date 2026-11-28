@@ -11,19 +11,20 @@ use riven_format::LoaderKind;
 use riven_sources::Cache;
 use rust_i18n::t;
 
-use super::runtime;
-use super::state::AppState;
+use crate::gui::common::runtime;
+use crate::gui::common::state::AppState;
+use crate::gui::shell::launch_bar;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, TextField, h_flex, v_flex};
 
-pub(super) fn loader_label(kind: Option<LoaderKind>) -> SharedString {
+pub fn loader_label(kind: Option<LoaderKind>) -> SharedString {
     match kind {
         None => t!("instance.vanilla").into(),
-        Some(kind) => super::launch_bar::loader_display(kind).into(),
+        Some(kind) => launch_bar::loader_display(kind).into(),
     }
 }
 
-pub(super) fn game_meta() -> riven_sources::GameMeta {
+pub fn game_meta() -> riven_sources::GameMeta {
     let meta = riven_sources::GameMeta::new(riven_sources::client());
     match riven_sync::data_dir() {
         Some(dir) => meta.with_cache(Cache::new(
@@ -34,7 +35,7 @@ pub(super) fn game_meta() -> riven_sources::GameMeta {
     }
 }
 
-pub(super) fn field(
+pub fn field(
     label: impl Into<SharedString>,
     control: impl IntoElement,
     cx: &App,
@@ -53,7 +54,7 @@ pub(super) fn field(
 /// What an account dialog opens when it is done, instead of closing: the first-run setup.
 pub type Back = Rc<dyn Fn(&mut App)>;
 
-pub(super) fn leave(back: Option<&Back>, cx: &mut App) {
+pub fn leave(back: Option<&Back>, cx: &mut App) {
     match back {
         Some(back) => back(cx),
         None => AppState::global(cx).update(cx, |s, cx| s.close_modal(cx)),
@@ -61,7 +62,7 @@ pub(super) fn leave(back: Option<&Back>, cx: &mut App) {
 }
 
 /// A dialog's title and description, its body, then Cancel and the main action.
-pub(super) fn dialog_frame(
+pub fn dialog_frame(
     title: impl Into<SharedString>,
     description: impl Into<SharedString>,
     body: impl IntoElement,
@@ -78,7 +79,7 @@ pub(super) fn dialog_frame(
 }
 
 /// A dialog's title and description, its body, then `buttons` on the right of the footer.
-pub(super) fn dialog_shell(
+pub fn dialog_shell(
     title: impl Into<SharedString>,
     description: impl Into<SharedString>,
     body: impl IntoElement,
@@ -89,7 +90,7 @@ pub(super) fn dialog_shell(
 }
 
 /// [`dialog_shell`] with a "?" by the title that opens `docs` of the documentation.
-pub(super) fn dialog_shell_help(
+pub fn dialog_shell_help(
     title: impl Into<SharedString>,
     docs: &'static str,
     description: impl Into<SharedString>,
@@ -155,7 +156,7 @@ fn shell(
         .into_any_element()
 }
 
-pub(super) fn open(view: gpui::AnyView, width: f32, cx: &mut App) {
+pub fn open(view: gpui::AnyView, width: f32, cx: &mut App) {
     AppState::global(cx).update(cx, |s, cx| s.open_modal(view, px(width), cx));
 }
 
@@ -198,7 +199,7 @@ impl AddOffline {
             cx.notify();
             return;
         };
-        let play = super::play::PlayState::global(cx).read(cx);
+        let play = crate::gui::play::PlayState::global(cx).read(cx);
         if play.me().is_none() || play.owns(&account.name) {
             return self.add(account, cx);
         }
@@ -236,7 +237,7 @@ impl AddOffline {
 
     fn add(&mut self, account: riven_format::Account, cx: &mut Context<Self>) {
         AppState::global(cx).update(cx, |s, cx| s.add_account(account, cx));
-        super::play::PlayState::global(cx).update(cx, |s, cx| s.sync_nicks(cx));
+        crate::gui::play::PlayState::global(cx).update(cx, |s, cx| s.sync_nicks(cx));
         leave(self.back.as_ref(), cx);
     }
 }
@@ -334,7 +335,7 @@ pub fn confirm_remove_account(id: String, name: String, cx: &mut App) {
         .accounts
         .iter()
         .any(|a| a.id == id && a.kind == riven_format::AccountKind::Offline);
-    let nick = offline && super::play::PlayState::global(cx).read(cx).owns(&name);
+    let nick = offline && crate::gui::play::PlayState::global(cx).read(cx).owns(&name);
     let body = if nick {
         t!("confirm.remove_offline_body", name = name.clone())
     } else {
@@ -349,7 +350,8 @@ pub fn confirm_remove_account(id: String, name: String, cx: &mut App) {
             AppState::global(cx).update(cx, |s, cx| s.remove_account(&id, cx));
             if nick {
                 let name = name.clone();
-                super::play::PlayState::global(cx).update(cx, |s, cx| s.release_nick(name, cx));
+                crate::gui::play::PlayState::global(cx)
+                    .update(cx, |s, cx| s.release_nick(name, cx));
             }
         },
         cx,
@@ -464,7 +466,7 @@ fn ms_failure(e: &riven_launch::LaunchError) -> (SharedString, SharedString) {
 }
 
 /// A sign-in code in large type, with a button that copies it.
-pub(super) fn device_code<V: 'static>(
+pub fn device_code<V: 'static>(
     id: &'static str,
     code: String,
     cx: &Context<V>,

@@ -9,8 +9,8 @@ use gpui::{
 use gpui_base::input::{InputEvent, InputState};
 use rust_i18n::t;
 
-use super::dialogs;
-use super::state::AppState;
+use crate::gui::common::state::AppState;
+use crate::gui::widgets::dialog;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, IconName, TextField, W_SEMIBOLD, h_flex, scrollbar, v_flex};
 
@@ -44,7 +44,7 @@ fn catalog() -> &'static Catalog {
     static CATALOG: OnceLock<Catalog> = OnceLock::new();
     CATALOG.get_or_init(|| {
         let raw: serde_json::Value =
-            serde_json::from_str(include_str!("../../assets/licenses.json")).unwrap_or_default();
+            serde_json::from_str(include_str!("../../../assets/licenses.json")).unwrap_or_default();
         let mut licenses = Vec::new();
         let mut components = Vec::new();
         for entry in raw.as_array().into_iter().flatten() {
@@ -92,7 +92,7 @@ pub fn count() -> usize {
 
 pub fn open(window: &mut Window, cx: &mut App) {
     let view = cx.new(|cx| LicensesDialog::new(window, cx));
-    dialogs::open(view.into(), 820., cx);
+    dialog::open(view.into(), 820., cx);
 }
 
 /// Every component with its license: a searchable list, and the selected one's text.
@@ -277,7 +277,7 @@ impl Render for LicensesDialog {
                 .border_color(c.border)
                 .child(self.render_text(cx)),
         );
-        dialogs::dialog_shell(
+        dialog::dialog_shell(
             t!("licenses.title"),
             t!("licenses.description", n = count()),
             body,

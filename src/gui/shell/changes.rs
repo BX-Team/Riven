@@ -7,14 +7,15 @@ use gpui::{
 use riven_format::Changes;
 use rust_i18n::t;
 
-use super::state::AppState;
+use crate::gui::common::state::AppState;
+use crate::gui::widgets::dialog;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, v_flex};
 
 /// "What's new": the author's notes and the content an update to `version` changed.
 pub fn open(version: String, changes: Changes, cx: &mut App) {
     let view = cx.new(|_| ChangesDialog { version, changes });
-    super::dialogs::open(view.into(), 520., cx);
+    dialog::open(view.into(), 520., cx);
 }
 
 struct ChangesDialog {
@@ -94,7 +95,7 @@ impl Render for ChangesDialog {
             .size(ButtonSize::Md)
             .label(t!("common.close"))
             .on_click(|_, _, cx| AppState::global(cx).update(cx, |s, cx| s.close_modal(cx)));
-        super::dialogs::dialog_shell(
+        dialog::dialog_shell(
             t!("changes.title", version = self.version),
             t!("changes.from", version = ch.from),
             body,

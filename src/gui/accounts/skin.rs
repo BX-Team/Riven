@@ -14,10 +14,13 @@ use riven_play::skins::SkinModel;
 use rust_i18n::t;
 use sha2::Digest as _;
 
-use super::dialogs::{dialog_shell, leave, open};
-use super::play::PlayState;
-use super::runtime;
-use super::state::AppState;
+use crate::gui::common::pick;
+use crate::gui::common::runtime;
+use crate::gui::common::state::AppState;
+use crate::gui::instance::mods;
+use crate::gui::play::PlayState;
+use crate::gui::widgets::dialog::{dialog_shell, leave, open};
+use crate::gui::widgets::problem;
 
 /// A skin PNG in the library, with its pictures rendered once.
 #[derive(Clone)]
@@ -62,7 +65,7 @@ fn library_dir() -> Option<PathBuf> {
 }
 
 fn pictures_dir() -> Option<PathBuf> {
-    super::mods::cache_dir().map(|d| d.join("skins"))
+    mods::cache_dir().map(|d| d.join("skins"))
 }
 
 /// Checks that `png` is a skin and keeps it in the library.
@@ -86,7 +89,7 @@ fn item(png: &Path, hash: &str) -> Option<Item> {
     std::fs::create_dir_all(&dir).ok()?;
     let head = dir.join(format!("library-{}.png", &hash[..16]));
     if !head.is_file() {
-        std::fs::write(&head, super::mods::skin_head(&std::fs::read(png).ok()?)?).ok()?;
+        std::fs::write(&head, mods::skin_head(&std::fs::read(png).ok()?)?).ok()?;
     }
     Some(Item {
         hash: hash.to_owned(),
@@ -260,7 +263,7 @@ impl SkinDialog {
             let mine = if signed_in {
                 riven_play::skins::mine()
                     .await
-                    .map_err(|e| super::problem::play_error(&e))
+                    .map_err(|e| problem::play_error(&e))
             } else {
                 Ok(Default::default())
             };
@@ -282,7 +285,7 @@ impl SkinDialog {
                 Ok(Some((url, slim))) => riven_play::skins::download(&url)
                     .await
                     .map(|png| Some((png, slim)))
-                    .map_err(|e| super::problem::play_error(&e)),
+                    .map_err(|e| problem::play_error(&e)),
                 Ok(None) => Ok(None),
                 Err(e) => Err(e),
             };
@@ -325,7 +328,7 @@ impl SkinDialog {
 
     fn choose_file(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            let Some(path) = super::pick::files(t!("skin.png_files"), &["png"], false)
+            let Some(path) = pick::files(t!("skin.png_files"), &["png"], false)
                 .await
                 .into_iter()
                 .next()
@@ -392,7 +395,7 @@ impl SkinDialog {
                     riven_play::skins::upload(&nick, png, model)
                         .await
                         .map(|_| ())
-                        .map_err(|e| super::problem::play_error(&e))
+                        .map_err(|e| problem::play_error(&e))
                 }
             }
         });
@@ -412,7 +415,7 @@ impl SkinDialog {
                 .map_err(|e| e.to_string()),
                 Target::Nick => riven_play::skins::reset(&nick)
                     .await
-                    .map_err(|e| super::problem::play_error(&e)),
+                    .map_err(|e| problem::play_error(&e)),
             }
         });
         self.finish(done, t!("skin.reset_done"), cx);
@@ -537,7 +540,7 @@ impl Render for SkinDialog {
                 .primary()
                 .size(ButtonSize::Md)
                 .label(t!("bxid.sign_in"))
-                .on_click(|_, _, cx| super::play::open_sign_in(None, cx));
+                .on_click(|_, _, cx| crate::gui::play::open_sign_in(None, cx));
             return dialog_shell(title, description, body, vec![cancel(), sign_in], cx);
         }
         if self.target == Target::Nick && !self.holds(cx) {
@@ -612,7 +615,7 @@ impl Render for SkinDialog {
                     .child(self.grid(local, cx))
             })
             .when_some(self.error.clone(), |d, error| {
-                d.child(super::problem::inline(error, cx))
+                d.child(problem::inline(error, cx))
             });
 
         let body = h_flex().items_start().gap(px(18.)).child(stage).child(side);

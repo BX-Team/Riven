@@ -17,10 +17,13 @@ use rust_i18n::t;
 
 use super::DevView;
 use super::git::GitOp;
-use crate::gui::dialogs::{dialog_shell, dialog_shell_help, field, open};
-use crate::gui::pick;
-use crate::gui::runtime;
-use crate::gui::state::AppState;
+use crate::gui::common::pick;
+use crate::gui::common::runtime;
+use crate::gui::common::state::AppState;
+use crate::gui::instance::add_mods;
+use crate::gui::shell::launch_bar;
+use crate::gui::widgets::dialog;
+use crate::gui::widgets::dialog::{dialog_shell, dialog_shell_help, field, open};
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     Button, ButtonSize, Dropdown, IconName, MenuItem, Tabs, TextField, h_flex, v_flex,
@@ -140,7 +143,7 @@ pub fn open_add(view: WeakEntity<DevView>, window: &mut Window, cx: &mut App) {
         .upgrade()
         .and_then(|v| v.read(cx).active_kind())
         .unwrap_or(Kind::Mod);
-    crate::gui::add_mods::open_project(view, kind, window, cx);
+    add_mods::open_project(view, kind, window, cx);
 }
 
 const LOADERS: [LoaderKind; 4] = [
@@ -168,13 +171,11 @@ impl CreateProject {
             InputState::new(window, cx).placeholder(t!("new_instance.find_version").to_string())
         });
         cx.spawn(async move |this, cx| {
-            let releases = runtime::spawn(async {
-                crate::gui::dialogs::game_meta().minecraft_releases().await
-            })
-            .await
-            .ok()
-            .and_then(Result::ok)
-            .unwrap_or_default();
+            let releases = runtime::spawn(async { dialog::game_meta().minecraft_releases().await })
+                .await
+                .ok()
+                .and_then(Result::ok)
+                .unwrap_or_default();
             let _ = this.update(cx, |this, cx| {
                 this.releases = releases.into_iter().map(Into::into).collect();
                 this.minecraft = this.releases.first().cloned();
@@ -260,7 +261,7 @@ impl Render for CreateProject {
         let loaders = LOADERS
             .iter()
             .enumerate()
-            .map(|(i, l)| MenuItem::new(i.to_string(), crate::gui::launch_bar::loader_display(*l)))
+            .map(|(i, l)| MenuItem::new(i.to_string(), launch_bar::loader_display(*l)))
             .collect();
         let width = px(432.);
         let folder = self

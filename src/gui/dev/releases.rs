@@ -15,6 +15,11 @@ use rust_i18n::t;
 
 use super::DevView;
 use super::overview::section_head;
+use crate::gui::common::pick;
+use crate::gui::common::runtime;
+use crate::gui::instance::mods;
+use crate::gui::shell::launch_bar;
+use crate::gui::widgets::help;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     ActionMenu, Button, ButtonSize, Dropdown, IconName, MenuEntry, MenuItem, Switch, TextArea,
@@ -149,16 +154,15 @@ impl DevView {
             return;
         };
         cx.spawn_in(window, async move |this, cx| {
-            let paths =
-                crate::gui::pick::files(t!("pick.images"), crate::gui::pick::IMAGES, false).await;
+            let paths = pick::files(t!("pick.images"), pick::IMAGES, false).await;
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
             let target = dir.join(ICON_FILE);
-            let written = crate::gui::runtime::blocking(move || {
+            let written = runtime::blocking(move || {
                 let png = std::fs::read(&path)
                     .ok()
-                    .and_then(|b| crate::gui::mods::pack_icon(&b))
+                    .and_then(|b| mods::pack_icon(&b))
                     .ok_or_else(|| t!("new_instance.bad_icon").to_string())?;
                 std::fs::write(&target, png).map_err(|e| format!("{}: {e}", target.display()))
             })
@@ -199,7 +203,7 @@ impl DevView {
         self.releases.changes = Changes::Loading;
         let dist = ws.dir.join(DIST);
         cx.spawn(async move |this, cx| {
-            let result = crate::gui::runtime::blocking(move || {
+            let result = runtime::blocking(move || {
                 let built = riven_build::release::build_release(&ws.project, &ws.dir)
                     .map_err(|e| e.to_string())?;
                 let new = built.release;
@@ -434,13 +438,7 @@ impl DevView {
                             .size(px(40.))
                             .rounded(px(8.))
                             .into_any_element(),
-                        None => crate::gui::launch_bar::instance_tile(
-                            &ws.project.name,
-                            None,
-                            40.,
-                            8.,
-                            cx,
-                        ),
+                        None => launch_bar::instance_tile(&ws.project.name, None, 40., 8., cx),
                     })
                     .child(
                         Button::new("pack-icon")
@@ -521,11 +519,7 @@ impl DevView {
                                 });
                             }),
                     )
-                    .child(crate::gui::help::button(
-                        "help-signatures",
-                        "guides/signatures",
-                        cx,
-                    ))
+                    .child(help::button("help-signatures", "guides/signatures", cx))
                     .child(
                         div()
                             .min_w_0()
@@ -941,11 +935,7 @@ impl DevView {
                     t!("dev.releases_hint").into(),
                     cx,
                 )
-                .child(crate::gui::help::button(
-                    "help-releases",
-                    "cli/releases",
-                    cx,
-                )),
+                .child(help::button("help-releases", "cli/releases", cx)),
             )
             .child(
                 v_flex()

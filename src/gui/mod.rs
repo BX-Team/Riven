@@ -1,76 +1,45 @@
-mod add_mods;
-mod app;
-mod assets;
-mod changes;
-mod clipboard;
-mod code_editor;
-mod configs;
-mod crash;
+mod accounts;
+mod common;
 mod dev;
-mod dialogs;
-mod file_tree;
-mod help;
 mod instance;
-mod instance_settings;
-mod java_picker;
-mod launch_bar;
-mod licenses;
-mod links;
-mod logs;
-mod markdown;
-mod memory_slider;
-mod mods;
-mod new_instance;
-mod pick;
 mod play;
-mod problem;
-mod quick_play;
-mod runtime;
-mod screenshots;
-mod session;
 mod settings;
-mod sharp;
-mod skin;
-mod sound;
-mod state;
-mod time;
-mod updater;
-mod welcome;
-mod worlds;
+mod shell;
+mod widgets;
 
 use std::process::ExitCode;
 
 use gpui::{App, Bounds, Window, WindowBounds, WindowOptions, px, size};
 use riven_format::{Appearance, ThemeMode};
 
-use state::AppState;
+use common::state::AppState;
 
 /// Whether a lone argument is something for the launcher to open rather than a CLI command.
 pub fn opens(arg: &str) -> bool {
-    links::Open::parse(arg).is_some()
+    common::links::Open::parse(arg).is_some()
 }
 
 pub fn run(arg: Option<String>) -> ExitCode {
-    let open = arg.as_deref().and_then(links::Open::parse);
+    let open = arg.as_deref().and_then(common::links::Open::parse);
     let (tx, rx) = std::sync::mpsc::channel();
-    match links::claim(open.as_ref()) {
-        links::Claim::Forwarded => return ExitCode::SUCCESS,
-        links::Claim::Primary(listener) => links::serve(listener, tx.clone()),
-        links::Claim::Alone => {}
+    match common::links::claim(open.as_ref()) {
+        common::links::Claim::Forwarded => return ExitCode::SUCCESS,
+        common::links::Claim::Primary(listener) => common::links::serve(listener, tx.clone()),
+        common::links::Claim::Alone => {}
     }
     if let Some(open) = open {
         let _ = tx.send(open);
     }
-    let app = moonglass::application().with_assets(assets::Assets);
+    let app = moonglass::application().with_assets(common::assets::Assets);
     app.on_open_urls(move |urls| {
-        for open in urls.iter().filter_map(|u| links::Open::parse(u)) {
+        for open in urls.iter().filter_map(|u| common::links::Open::parse(u)) {
             let _ = tx.send(open);
         }
     });
     app.run(move |cx| {
         moonglass::init(cx);
         dev::init(cx);
-        app::init(cx);
+        shell::app::init(cx);
         let state = AppState::init(cx);
         play::PlayState::init(cx);
         let settings = state.read(cx).settings.clone();
@@ -81,8 +50,8 @@ pub fn run(arg: Option<String>) -> ExitCode {
         }
         open_main_window(cx);
         cx.activate(true);
-        links::listen(rx, cx);
-        links::register();
+        common::links::listen(rx, cx);
+        common::links::register();
     });
     ExitCode::SUCCESS
 }
@@ -97,7 +66,7 @@ fn open_main_window(cx: &mut App) {
     };
     let opened = moonglass::open_window(options, cx, |window, cx| {
         window.set_window_title("Riven Launcher");
-        app::RivenApp::view(window, cx)
+        shell::app::RivenApp::view(window, cx)
     });
     if let Err(e) = opened {
         tracing::error!("cannot open the main window: {e}");

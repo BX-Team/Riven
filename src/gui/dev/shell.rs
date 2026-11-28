@@ -9,8 +9,9 @@ use rust_i18n::t;
 
 use super::git::{GitOp, Repo};
 use super::{Activity, Check, DevView, Panel, Tab, Updates, dialogs, display_path};
-use crate::gui::session::Phase;
-use crate::gui::state::{AppState, Route};
+use crate::gui::common::session::Phase;
+use crate::gui::common::state::{AppState, Route};
+use crate::gui::shell::launch_bar;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     ActionMenu, Button, ButtonSize, IconName, MenuEntry, h_flex, icon, motion, tooltip, v_flex,
@@ -554,7 +555,7 @@ impl DevView {
             format!(
                 "{} · {} {}",
                 p.minecraft,
-                crate::gui::launch_bar::loader_display(p.loader.kind),
+                launch_bar::loader_display(p.loader.kind),
                 p.loader.version
             )
         });
@@ -624,7 +625,7 @@ impl DevView {
                         .to_string(),
                     ),
                     Some(Phase::Working { stage, .. }) => {
-                        (c.accent, crate::gui::launch_bar::stage_label(*stage))
+                        (c.accent, launch_bar::stage_label(*stage))
                     }
                     Some(Phase::Failed(_)) => (
                         moonglass::theme::danger(),

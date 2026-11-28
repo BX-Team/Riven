@@ -7,7 +7,7 @@ use riven_format::LoaderKind;
 macro_rules! icons {
     ($($name:literal),* $(,)?) => {
         const ICONS: &[(&str, &[u8])] = &[
-            $((concat!("icons/", $name, ".svg"), include_bytes!(concat!("../../assets/icons/", $name, ".svg")))),*
+            $((concat!("icons/", $name, ".svg"), include_bytes!(concat!("../../../assets/icons/", $name, ".svg")))),*
         ];
     };
 }
@@ -27,15 +27,15 @@ icons!(
 /// The launcher's own picture, drawn in lists and the About page.
 pub const LOGO: &str = "brand/riven-128.png";
 
-const BRAND: &[(&str, &[u8])] = &[(LOGO, include_bytes!("../../assets/brand/riven-128.png"))];
+const BRAND: &[(&str, &[u8])] = &[(LOGO, include_bytes!("../../../assets/brand/riven-128.png"))];
 
 /// The desktop entry and file type an AppImage or unpacked archive registers for itself.
 #[cfg(target_os = "linux")]
-pub const DESKTOP_ENTRY: &str = include_str!("../../packaging/linux/riven.desktop");
+pub const DESKTOP_ENTRY: &str = include_str!("../../../packaging/linux/riven.desktop");
 #[cfg(target_os = "linux")]
-pub const MIME_INFO: &str = include_str!("../../packaging/linux/riven-mime.xml");
+pub const MIME_INFO: &str = include_str!("../../../packaging/linux/riven-mime.xml");
 #[cfg(target_os = "linux")]
-pub const ICON_512: &[u8] = include_bytes!("../../assets/brand/riven-512.png");
+pub const ICON_512: &[u8] = include_bytes!("../../../assets/brand/riven-512.png");
 
 /// A loader's mark; `None` is vanilla.
 pub fn loader_icon(kind: Option<LoaderKind>) -> IconName {

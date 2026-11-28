@@ -11,6 +11,7 @@ use tokio::sync::mpsc;
 
 use super::runtime;
 use super::state::AppState;
+use crate::gui::widgets::dialog;
 use moonglass::toast::ToastKind;
 
 /// How many game log lines an instance keeps in memory.
@@ -215,7 +216,7 @@ impl AppState {
             .instance(id)
             .map_or_else(|| id.to_owned(), |i| i.name.clone());
         let id = id.to_owned();
-        super::dialogs::confirm(
+        dialog::confirm(
             rust_i18n::t!("trust.changed_title"),
             rust_i18n::t!("trust.changed_body", name = name),
             rust_i18n::t!("trust.accept"),

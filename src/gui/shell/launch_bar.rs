@@ -8,13 +8,19 @@ use gpui::{
 };
 use gpui_base::Popover;
 
-use super::quick_play::QuickMenu;
+use crate::gui::instance::quick_play::QuickMenu;
 use riven_format::{Account, AccountKind, Instance};
 use riven_launch::game::{QuickPlay, Stage};
 use rust_i18n::t;
 
-use super::session::{Phase, Session};
-use super::state::AppState;
+use crate::gui::accounts::skin;
+use crate::gui::common::assets;
+use crate::gui::common::session::{Phase, Session};
+use crate::gui::common::sharp;
+use crate::gui::common::state::AppState;
+use crate::gui::common::time;
+use crate::gui::instance::crash;
+use crate::gui::widgets::dialog;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     self, Button, ButtonSize, IconName, UiText as _, W_SEMIBOLD, h_flex, icon, tile, v_flex,
@@ -50,7 +56,7 @@ pub fn picture_tile(name: &str, url: Option<&str>, size: f32, radius: f32, cx: &
     match picture {
         // Rounded on the image itself: a parent's overflow_hidden does not clip an img to its corners.
         Some(path) => div().size(px(size)).flex_none().child(
-            gpui::img(super::sharp::image(path, size))
+            gpui::img(sharp::image(path, size))
                 .size(px(size))
                 .rounded(px(radius)),
         ),
@@ -63,7 +69,7 @@ pub fn account_head(account: &Account, cx: &App) -> Option<String> {
     match account.kind {
         AccountKind::Microsoft => Some(account.id.clone()),
         AccountKind::Offline => {
-            if !super::play::PlayState::global(cx)
+            if !crate::gui::play::PlayState::global(cx)
                 .read(cx)
                 .owns(&account.name)
             {
@@ -88,7 +94,7 @@ pub fn instance_tile(
     cx: &App,
 ) -> AnyElement {
     match icon {
-        Some(path) => gpui::img(super::sharp::image(path.clone(), size))
+        Some(path) => gpui::img(sharp::image(path.clone(), size))
             .size(px(size))
             .flex_none()
             .rounded(px(radius))
@@ -136,14 +142,14 @@ pub fn played(instance: &Instance) -> Option<String> {
         .last_played
         .as_deref()
         .and_then(riven_launch::parse_rfc3339)
-        .map(|secs| super::time::ago(std::time::UNIX_EPOCH + Duration::from_secs(secs)));
+        .map(|secs| time::ago(std::time::UNIX_EPOCH + Duration::from_secs(secs)));
     Some(match last {
         Some(last) => t!("launch.played_last", total = total, last = last).into(),
         None => t!("launch.played", total = total).into(),
     })
 }
 
-pub(super) fn selected_account(st: &AppState) -> Option<Account> {
+pub fn selected_account(st: &AppState) -> Option<Account> {
     st.settings
         .selected_account
         .as_ref()
@@ -161,11 +167,11 @@ pub fn launch(id: &str, quick_play: Option<QuickPlay>, window: &mut Window, cx: 
     }
     match selected_account(st) {
         Some(account) => state.update(cx, |s, cx| s.play(id, account, quick_play, cx)),
-        None => super::dialogs::open_add_offline(window, cx),
+        None => dialog::open_add_offline(window, cx),
     }
 }
 
-pub(super) fn stage_label(stage: Stage) -> String {
+pub fn stage_label(stage: Stage) -> String {
     match stage {
         Stage::SignIn => t!("launch.stage.sign_in"),
         Stage::Pack => t!("launch.stage.pack"),
@@ -195,7 +201,7 @@ fn clock(seconds: u64) -> String {
 }
 
 /// A thin bar filling to `fraction`; with no total yet a short segment sweeps across instead.
-pub(super) fn progress_bar(
+pub fn progress_bar(
     id: &str,
     fraction: Option<f32>,
     window: &mut Window,
@@ -277,7 +283,7 @@ fn scanning(id: &str, done: usize, total: usize, window: &mut Window, cx: &mut A
 }
 
 /// The install's progress as a card for the middle of an instance that has no content yet.
-pub(super) fn progress_card(id: &str, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+pub fn progress_card(id: &str, window: &mut Window, cx: &mut App) -> Option<AnyElement> {
     let c = cx.theme().colors;
     let Phase::Working { stage, done, total } = AppState::global(cx)
         .read(cx)
@@ -435,9 +441,7 @@ fn status(
         )
         .into_any_element(),
         Phase::Failed(e) => line(e.to_string(), c.warn).into_any_element(),
-        Phase::Finished { .. } if let Some(crash) = &crash => {
-            super::crash::status_line(id, crash, cx)
-        }
+        Phase::Finished { .. } if let Some(crash) = &crash => crash::status_line(id, crash, cx),
         Phase::Finished { code: Some(code) } if riven_launch::game::crashed(Some(*code)) => {
             line(t!("launch.crashed", code = code).into(), c.warn).into_any_element()
         }
@@ -505,7 +509,7 @@ fn play_button(
             .label(t!("launch.stop"))
             .on_click(move |_, _, cx| {
                 let (state, id) = (state.clone(), id.clone());
-                super::dialogs::confirm(
+                dialog::confirm(
                     t!("confirm.stop_title"),
                     t!("confirm.stop_body"),
                     t!("launch.stop"),
@@ -590,7 +594,7 @@ pub fn render(
         .as_ref()
         .is_some_and(|p| matches!(p, Phase::Working { .. } | Phase::Running { .. }));
     let working = matches!(phase, Some(Phase::Working { .. }));
-    let shared = super::play::session_status(id, cx).filter(|_| !working);
+    let shared = crate::gui::play::session_status(id, cx).filter(|_| !working);
     let status = if let Some(shared) = shared {
         shared
     } else {
@@ -682,7 +686,7 @@ pub fn render(
                             }),
                     )
                 })
-                .children(super::play::friends_stack(cx))
+                .children(crate::gui::play::friends_stack(cx))
                 .child(account_button(state, account.as_ref(), cx))
                 .child(button),
         )
@@ -749,7 +753,7 @@ fn accounts_panel(
         .bg(c.row)
         .text_color(c.text)
         .overflow_hidden()
-        .shadow(super::dialogs::popup_shadow(cx))
+        .shadow(dialog::popup_shadow(cx))
         .child(
             h_flex()
                 .px(px(16.))
@@ -860,12 +864,12 @@ fn accounts_panel(
                             Button::new(SharedString::from(format!("skin-{i}")))
                                 .ghost()
                                 .size(ButtonSize::Xs)
-                                .icon(super::assets::SHIRT)
+                                .icon(assets::SHIRT)
                                 .tooltip(t!("skin.change"))
                                 .on_click(move |_, window, cx| {
                                     cx.stop_propagation();
                                     dismiss.update(cx, |p, cx| p.dismiss(window, cx));
-                                    super::skin::open_skin(account.clone(), cx);
+                                    skin::open_skin(account.clone(), cx);
                                 })
                         })
                         .map(|r| {
@@ -881,7 +885,7 @@ fn accounts_panel(
                                         .on_click(move |_, window, cx| {
                                             cx.stop_propagation();
                                             dismiss.update(cx, |p, cx| p.dismiss(window, cx));
-                                            super::dialogs::confirm_remove_account(
+                                            dialog::confirm_remove_account(
                                                 remove_id.clone(),
                                                 remove_name.clone(),
                                                 cx,
@@ -910,7 +914,7 @@ fn accounts_panel(
                             let popover = popover.clone();
                             move |_, window, cx| {
                                 popover.update(cx, |p, cx| p.dismiss(window, cx));
-                                super::dialogs::open_add_microsoft(cx)
+                                dialog::open_add_microsoft(cx)
                             }
                         }),
                 )
@@ -922,7 +926,7 @@ fn accounts_panel(
                         .label(t!("accounts.add_offline"))
                         .on_click(move |_, window, cx| {
                             popover.update(cx, |p, cx| p.dismiss(window, cx));
-                            super::dialogs::open_add_offline(window, cx)
+                            dialog::open_add_offline(window, cx)
                         }),
                 ),
         )

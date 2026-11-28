@@ -13,7 +13,7 @@ use riven_format::JavaChoice;
 use riven_launch::java::{self, JavaInstall};
 use rust_i18n::t;
 
-use super::runtime;
+use crate::gui::common::runtime;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     Button, ContainScroll as _, IconName, TextField, W_SEMIBOLD, h_flex, icon, motion, v_flex,

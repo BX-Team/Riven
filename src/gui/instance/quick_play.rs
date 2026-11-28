@@ -15,9 +15,13 @@ use riven_launch::worlds::{self, Server, World};
 use riven_play::Friend;
 use rust_i18n::t;
 
-use super::play::PlayState;
-use super::runtime;
-use super::state::AppState;
+use crate::gui::common::runtime;
+use crate::gui::common::sharp;
+use crate::gui::common::state::AppState;
+use crate::gui::common::time;
+use crate::gui::play::PlayState;
+use crate::gui::shell::launch_bar;
+use crate::gui::widgets::dialog;
 
 /// How many worlds and servers the menu lists; the Worlds tab has the rest.
 const SHOWN: usize = 4;
@@ -120,7 +124,7 @@ impl QuickMenu {
 
     fn go(menu: &Entity<Self>, target: QuickPlay, window: &mut Window, cx: &mut App) {
         let id = Self::dismiss(menu, window, cx);
-        super::launch_bar::launch(&id, Some(target), window, cx);
+        launch_bar::launch(&id, Some(target), window, cx);
     }
 }
 
@@ -359,12 +363,12 @@ impl Render for QuickMenu {
                             rows.push(row(
                                 SharedString::from(format!("quick-world:{}", world.folder)),
                                 picture(
-                                    world.icon.clone().map(|p| super::sharp::image(p, ROW_ICON)),
+                                    world.icon.clone().map(|p| sharp::image(p, ROW_ICON)),
                                     IconName::Globe,
                                     cx,
                                 ),
                                 world.name.clone(),
-                                super::time::since(world.last_played),
+                                time::since(world.last_played),
                                 move |window, cx| QuickMenu::go(&this, target.clone(), window, cx),
                                 window,
                                 cx,
@@ -378,7 +382,7 @@ impl Render for QuickMenu {
                         let target = QuickPlay::Server(server.address.clone());
                         let this = this.clone();
                         let detail = match server.joined {
-                            Some(at) => super::time::since(at),
+                            Some(at) => time::since(at),
                             None if server.name == server.address => String::new(),
                             None => server.address.clone(),
                         };
@@ -434,7 +438,7 @@ impl Render for QuickMenu {
             .border_1()
             .border_color(c.border)
             .bg(c.panel)
-            .shadow(super::dialogs::popup_shadow(cx))
+            .shadow(dialog::popup_shadow(cx))
             .children(rows)
             .child(div().my(px(4.)).mx(px(4.)).h(px(1.)).bg(c.border))
             .child(all)

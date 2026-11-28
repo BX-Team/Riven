@@ -24,10 +24,16 @@ use riven_play::tunnel::{Guest, Host, HostEvent, Signals};
 use riven_play::{Activity, Friend, Friends, PlayError, PlayUser, Status as Visibility, lan};
 use rust_i18n::t;
 
-use super::dialogs::{Back, dialog_frame, leave};
-use super::runtime;
-use super::session::Phase;
-use super::state::AppState;
+use crate::gui::common::assets;
+use crate::gui::common::runtime;
+use crate::gui::common::session::Phase;
+use crate::gui::common::sound;
+use crate::gui::common::state::AppState;
+use crate::gui::common::time;
+use crate::gui::shell::launch_bar;
+use crate::gui::widgets::dialog;
+use crate::gui::widgets::dialog::{Back, dialog_frame, leave};
+use crate::gui::widgets::problem;
 
 /// How long an invite stays as a card in the corner of the window.
 const INVITE_CARD: std::time::Duration = std::time::Duration::from_secs(30);
@@ -201,7 +207,7 @@ impl PlayState {
                     // Offline or BX Team down: keep the session and try again on the next start.
                     tracing::warn!("BX ID: {e}");
                     s.status = Status::SignedOut;
-                    s.error = Some(super::problem::play_error(&e).into());
+                    s.error = Some(problem::play_error(&e).into());
                     cx.notify();
                 }
                 Err(_) => {}
@@ -452,7 +458,7 @@ impl PlayState {
     fn ring(&self, cx: &App) {
         let sound_off = AppState::global(cx).read(cx).settings.alert_sound_off;
         if self.visibility != Visibility::Busy && !sound_off {
-            super::sound::chime();
+            sound::chime();
         }
     }
 
@@ -495,7 +501,7 @@ impl PlayState {
                         s.friends = Some(list);
                     }
                     Err(PlayError::SignedOut) => return s.forget(cx),
-                    Err(e) => s.error = Some(super::problem::play_error(&e).into()),
+                    Err(e) => s.error = Some(problem::play_error(&e).into()),
                 }
                 cx.notify();
             });
@@ -673,11 +679,7 @@ impl PlayState {
                         None
                     }
                     (Ok(Err(e)), _) => {
-                        moonglass::toast::show(
-                            ToastKind::Error,
-                            super::problem::play_error(&e),
-                            cx,
-                        );
+                        moonglass::toast::show(ToastKind::Error, problem::play_error(&e), cx);
                         if s.hosting.as_ref().is_some_and(|h| h.epoch == epoch) {
                             s.hosting = None;
                         }
@@ -868,7 +870,7 @@ impl PlayState {
                             PlayError::NotFound(_) => {
                                 t!("friends.lobby_gone", name = lobby.name).to_string()
                             }
-                            e => super::problem::play_error(&e),
+                            e => problem::play_error(&e),
                         };
                         moonglass::toast::show(ToastKind::Error, text, cx);
                         if current {
@@ -965,7 +967,7 @@ impl PlayState {
         cx.spawn(async move |this, cx| {
             if let Ok(Err(e)) = done.await {
                 let _ = this.update(cx, |_, cx| {
-                    moonglass::toast::show(ToastKind::Error, super::problem::play_error(&e), cx)
+                    moonglass::toast::show(ToastKind::Error, problem::play_error(&e), cx)
                 });
             }
         })
@@ -996,7 +998,7 @@ impl PlayState {
             let result = done.await;
             let _ = this.update(cx, |s, cx| {
                 if let Ok(Err(e)) = result {
-                    s.error = Some(super::problem::play_error(&e).into());
+                    s.error = Some(problem::play_error(&e).into());
                 }
                 s.refresh(cx);
             });
@@ -1105,7 +1107,7 @@ impl FriendsPanel {
                             this.note = Some((false, t!("friends.already", name = name).into()));
                         }
                     },
-                    Ok(Err(e)) => this.note = Some((true, super::problem::play_error(&e).into())),
+                    Ok(Err(e)) => this.note = Some((true, problem::play_error(&e).into())),
                     Err(_) => return,
                 }
                 PlayState::global(cx).update(cx, |s, cx| s.refresh(cx));
@@ -1232,7 +1234,7 @@ impl FriendsPanel {
             .border_1()
             .border_color(c.border)
             .bg(c.panel)
-            .shadow(super::dialogs::popup_shadow(cx))
+            .shadow(dialog::popup_shadow(cx))
             .children(
                 [Visibility::Online, Visibility::Busy, Visibility::Invisible].map(|v| {
                     row()
@@ -1259,7 +1261,7 @@ impl FriendsPanel {
         let (bad, note) = self.note.clone()?;
         Some(div().px(px(8.)).pt(px(8.)).map(|d| {
             if bad {
-                d.child(super::problem::inline(note, cx))
+                d.child(problem::inline(note, cx))
             } else {
                 d.px(px(14.))
                     .text_size(px(12.))
@@ -1376,7 +1378,7 @@ impl FriendsPanel {
             Button::new("friends-add-toggle")
                 .ghost()
                 .size(ButtonSize::Xs)
-                .icon(super::assets::USER_PLUS)
+                .icon(assets::USER_PLUS)
                 .tooltip(t!("friends.add"))
                 .on_click(cx.listener(|this, _, window, cx| this.open_add(window, cx))),
         )
@@ -1491,7 +1493,7 @@ impl FriendsPanel {
             .gap(px(12.))
             .px(px(24.))
             .py(px(24.))
-            .child(icon(super::assets::USER_PLUS, c.text2).size(px(28.)))
+            .child(icon(assets::USER_PLUS, c.text2).size(px(28.)))
             .child(
                 v_flex()
                     .items_center()
@@ -1516,7 +1518,7 @@ impl FriendsPanel {
                     Button::new("friends-empty-add")
                         .primary()
                         .size(ButtonSize::Sm)
-                        .icon(super::assets::USER_PLUS)
+                        .icon(assets::USER_PLUS)
                         .label(t!("friends.add_friend"))
                         .disabled(self.add_open)
                         .on_click(cx.listener(|this, _, window, cx| this.open_add(window, cx))),
@@ -1690,7 +1692,7 @@ impl Render for FriendsPanel {
             .bg(c.panel)
             .text_color(c.text)
             .relative()
-            .shadow(super::dialogs::popup_shadow(cx))
+            .shadow(dialog::popup_shadow(cx))
             .child(self.header(cx))
             .map(|d| match &me {
                 None => d.child(self.signed_out(checking, cx)),
@@ -1740,7 +1742,7 @@ impl Render for FriendsPanel {
                         .p(px(8.))
                         .border_t_1()
                         .border_color(c.border)
-                        .child(super::problem::inline(error, cx)),
+                        .child(problem::inline(error, cx)),
                 )
             })
     }
@@ -1789,7 +1791,7 @@ impl Render for FriendsStack {
             .child(
                 div()
                     .relative()
-                    .child(icon(super::assets::USERS, c.text2).size(px(16.)))
+                    .child(icon(assets::USERS, c.text2).size(px(16.)))
                     .when(open_world, |d| {
                         d.child(
                             div()
@@ -1893,8 +1895,8 @@ impl Access {
     fn icon(self) -> IconName {
         match self {
             Self::Me => IconName::Lock,
-            Self::Invited => super::assets::MAIL,
-            Self::Friends => super::assets::USERS,
+            Self::Invited => assets::MAIL,
+            Self::Friends => assets::USERS,
         }
     }
 
@@ -1960,7 +1962,7 @@ fn heads(id: &str, users: &[PlayUser], size: f32, cx: &App) -> Option<AnyElement
                     .border_2()
                     .border_color(c.panel)
                     .child(
-                        super::launch_bar::picture_tile(
+                        launch_bar::picture_tile(
                             user.shown(),
                             user.image.as_deref(),
                             size,
@@ -2041,7 +2043,7 @@ fn menu_frame(cx: &App) -> gpui::Div {
         .border_color(c.border)
         .bg(c.panel)
         .text_color(c.text)
-        .shadow(super::dialogs::popup_shadow(cx))
+        .shadow(dialog::popup_shadow(cx))
 }
 
 fn menu_caption(text: SharedString, cx: &App) -> gpui::Div {
@@ -2393,7 +2395,7 @@ fn invite_toast(lobby: &Lobby, from: &PlayUser, busy: bool, cx: &App) -> gpui::D
         .border_1()
         .border_color(c.border)
         .bg(c.panel)
-        .shadow(super::dialogs::popup_shadow(cx))
+        .shadow(dialog::popup_shadow(cx))
         .child(h_flex().h(px(28.)).flex_none().child(avatar(
             from.shown(),
             from.image.as_deref(),
@@ -2554,7 +2556,7 @@ fn world_line(activity: &Activity, cx: &App) -> AnyElement {
         ))
         .when(activity.players > 0, |d| {
             d.child("·")
-                .child(icon(super::assets::USERS, c.muted).size(px(11.)))
+                .child(icon(assets::USERS, c.muted).size(px(11.)))
                 .child(activity.players.to_string())
         })
         .into_any_element()
@@ -2650,10 +2652,7 @@ fn avatar(
     div()
         .relative()
         .flex_none()
-        .child(
-            super::launch_bar::picture_tile(name, picture, size, size / 4., cx)
-                .text_color(c.accent),
-        )
+        .child(launch_bar::picture_tile(name, picture, size, size / 4., cx).text_color(c.accent))
         .when_some(dot, |d, color| {
             d.child(
                 div()
@@ -2758,7 +2757,7 @@ fn presence_color(p: &riven_play::Presence, cx: &App) -> gpui::Hsla {
 
 fn last_seen(p: &riven_play::Presence) -> Option<String> {
     let secs = riven_launch::parse_rfc3339(p.last_seen.as_deref()?)?;
-    Some(super::time::since(
+    Some(time::since(
         std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs),
     ))
 }
@@ -2778,7 +2777,7 @@ fn presence_line(friend: &Friend) -> SharedString {
 }
 
 fn confirm_kick(id: String, name: String, cx: &mut App) {
-    super::dialogs::confirm(
+    dialog::confirm(
         t!("friends.kick_title", name = name),
         t!("friends.kick_body"),
         t!("friends.kick"),
@@ -2791,7 +2790,7 @@ fn confirm_kick(id: String, name: String, cx: &mut App) {
 }
 
 fn confirm_remove(id: String, name: String, cx: &mut App) {
-    super::dialogs::confirm(
+    dialog::confirm(
         t!("friends.remove_title", name = name),
         t!("friends.remove_body"),
         t!("friends.remove"),
@@ -2845,7 +2844,7 @@ pub fn accounts_card(cx: &App) -> AnyElement {
                 .px(px(18.))
                 .py(px(12.))
                 .child(
-                    super::launch_bar::picture_tile(me.shown(), me.image.as_deref(), 36., 18., cx)
+                    launch_bar::picture_tile(me.shown(), me.image.as_deref(), 36., 18., cx)
                         .text_color(c.accent),
                 )
                 .child(
@@ -2956,10 +2955,7 @@ fn bxid_failure(e: &PlayError) -> (SharedString, SharedString) {
         PlayError::Denied => (t!("bxid.failed.denied"), t!("bxid.failed.denied_hint")),
         PlayError::Expired => (t!("bxid.failed.expired"), t!("bxid.failed.expired_hint")),
         PlayError::Network(_) => (t!("bxid.failed.offline"), t!("bxid.failed.offline_hint")),
-        e => (
-            t!("bxid.failed.other"),
-            super::problem::play_error(e).into(),
-        ),
+        e => (t!("bxid.failed.other"), problem::play_error(e).into()),
     };
     (title.into(), hint.into())
 }
@@ -2979,17 +2975,13 @@ impl Render for SignIn {
                 .child(text)
         };
         let body = match (&self.error, &self.code) {
-            (Some(error), _) => super::problem::card(error, cx),
+            (Some(error), _) => problem::card(error, cx),
             (None, None) => waiting(t!("bxid.requesting").to_string(), cx).into_any_element(),
             (None, Some(code)) => {
                 let url = code.url.clone();
                 v_flex()
                     .gap(px(12.))
-                    .child(super::dialogs::device_code(
-                        "bxid-copy",
-                        code.code.clone(),
-                        cx,
-                    ))
+                    .child(dialog::device_code("bxid-copy", code.code.clone(), cx))
                     .child(
                         Button::new("bxid-open")
                             .outline()
@@ -3024,5 +3016,5 @@ impl Render for SignIn {
 
 pub fn open_sign_in(back: Option<Back>, cx: &mut App) {
     let form = cx.new(|cx| SignIn::new(back, cx));
-    super::dialogs::open(form.into(), 420., cx);
+    dialog::open(form.into(), 420., cx);
 }

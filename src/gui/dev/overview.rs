@@ -8,6 +8,9 @@ use riven_format::{Entry, Group};
 use rust_i18n::t;
 
 use super::{DevView, dialogs};
+use crate::gui::shell::launch_bar;
+use crate::gui::widgets::dialog;
+use crate::gui::widgets::help;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, IconName, Switch, h_flex, v_flex};
 
@@ -136,7 +139,7 @@ impl DevView {
                                     .on_click(move |_, _, cx| {
                                         let view = view_remove.clone();
                                         let id = removed.id.clone();
-                                        crate::gui::dialogs::confirm(
+                                        dialog::confirm(
                                             t!("dev.group_remove_title", name = removed.name),
                                             t!("dev.group_remove_body"),
                                             t!("dev.remove"),
@@ -209,7 +212,7 @@ impl DevView {
                 t!("dev.loader").to_string(),
                 format!(
                     "{} {}",
-                    crate::gui::launch_bar::loader_display(project.loader.kind),
+                    launch_bar::loader_display(project.loader.kind),
                     project.loader.version
                 ),
             ))
@@ -223,11 +226,7 @@ impl DevView {
             .child(facts)
             .child(
                 section_head(t!("dev.groups").into(), t!("dev.groups_hint").into(), cx)
-                    .child(crate::gui::help::button(
-                        "help-groups",
-                        "cli/authoring#riven-group",
-                        cx,
-                    ))
+                    .child(help::button("help-groups", "cli/authoring#riven-group", cx))
                     .child(
                         Button::new("group-add")
                             .primary()

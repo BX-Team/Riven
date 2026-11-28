@@ -8,9 +8,11 @@ use riven_format::DevPanel;
 use rust_i18n::t;
 
 use super::{Check, DevView, Panel, Tab};
-use crate::gui::logs::display_line;
-use crate::gui::session::Phase;
-use crate::gui::state::AppState;
+use crate::gui::common::session::Phase;
+use crate::gui::common::state::AppState;
+use crate::gui::instance::logs;
+use crate::gui::instance::logs::display_line;
+use crate::gui::shell::launch_bar;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, IconName, h_flex, icon, motion, scrollbar, v_flex};
 
@@ -149,7 +151,7 @@ impl DevView {
                     let session = self.test_instance().and_then(|id| s.sessions.get(&id))?;
                     let skip = session.log.len().saturating_sub(LOG_TAIL);
                     let row = session.log.get(skip + ix).map(|(stderr, text)| {
-                        let color = crate::gui::logs::color(*stderr, text, &c);
+                        let color = logs::color(*stderr, text, &c);
                         line(text, color)
                     });
                     (row, session.phase.clone())
@@ -158,9 +160,7 @@ impl DevView {
                     return row;
                 }
                 let (spin, color, text) = match phase {
-                    Phase::Working { stage, .. } => {
-                        (true, c.muted, crate::gui::launch_bar::stage_label(stage))
-                    }
+                    Phase::Working { stage, .. } => (true, c.muted, launch_bar::stage_label(stage)),
                     Phase::Running { pid, .. } => (
                         false,
                         c.muted,

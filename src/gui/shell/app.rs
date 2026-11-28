@@ -7,11 +7,16 @@ use gpui::{
 };
 use rust_i18n::t;
 
-use super::dev::DevView;
-use super::instance::InstanceView;
 use super::launch_bar;
-use super::settings::SettingsView;
-use super::state::{AppState, Route};
+use crate::gui::common::assets;
+use crate::gui::common::session;
+use crate::gui::common::sharp;
+use crate::gui::common::state::{AppState, Route};
+use crate::gui::dev::DevView;
+use crate::gui::instance::InstanceView;
+use crate::gui::instance::create;
+use crate::gui::instance::settings;
+use crate::gui::settings::SettingsView;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     Button, IconName, MenuEntry, UiText as _, W_SEMIBOLD, caption, h_flex, icon, v_flex,
@@ -68,10 +73,12 @@ impl RivenApp {
             cx.notify();
         });
         let settings = cx.new(|cx| SettingsView::new(window, cx));
-        super::play::FriendsPanel::init(window, cx);
+        crate::gui::play::FriendsPanel::init(window, cx);
         // The launch bar shows the shared world and the friend's world the player is in.
-        cx.observe(&super::play::PlayState::global(cx), |_, _, cx| cx.notify())
-            .detach();
+        cx.observe(&crate::gui::play::PlayState::global(cx), |_, _, cx| {
+            cx.notify()
+        })
+        .detach();
         let mut app = Self {
             state,
             instance: None,
@@ -165,7 +172,7 @@ impl RivenApp {
     fn new_instance(&mut self, _: &NewInstance, window: &mut Window, cx: &mut Context<Self>) {
         let state = self.state.read(cx);
         if state.modal.is_none() && matches!(state.route, Route::Instance(_) | Route::Empty) {
-            super::new_instance::open(window, cx);
+            create::open(window, cx);
         }
     }
 
@@ -223,7 +230,7 @@ impl RivenApp {
                     cx,
                 )
                 .child(match icon {
-                    Some(path) => gpui::img(super::sharp::image(path, 18.))
+                    Some(path) => gpui::img(sharp::image(path, 18.))
                         .size(px(18.))
                         .flex_none()
                         .rounded(px(4.))
@@ -264,7 +271,7 @@ impl RivenApp {
             nav_row("new-instance", false, window, cx)
                 .text_color(c.muted)
                 .child(format!("+ {}", t!("sidebar.new_instance")))
-                .on_click(|_, window, cx| super::new_instance::open(window, cx))
+                .on_click(|_, window, cx| create::open(window, cx))
                 .into_any_element(),
         );
         let list = moonglass::motion::highlighted(
@@ -341,7 +348,7 @@ impl RivenApp {
                     .icon(IconName::Plus)
                     .label(t!("sidebar.new_instance"))
                     .mt(px(8.))
-                    .on_click(|_, window, cx| super::new_instance::open(window, cx)),
+                    .on_click(|_, window, cx| create::open(window, cx)),
             )
             .into_any_element(),
         }
@@ -351,10 +358,7 @@ impl RivenApp {
 /// The right-click menu of a sidebar instance.
 fn instance_menu(id: &str, name: &str, cx: &App) -> Vec<MenuEntry> {
     let state = AppState::global(cx).read(cx);
-    let busy = state
-        .sessions
-        .get(id)
-        .is_some_and(super::session::Session::busy);
+    let busy = state.sessions.get(id).is_some_and(session::Session::busy);
     let dir = state.store.as_ref().map(|s| s.dir(id));
     let (play, settings, delete) = (id.to_owned(), id.to_owned(), id.to_owned());
     let name = name.to_owned();
@@ -365,7 +369,7 @@ fn instance_menu(id: &str, name: &str, cx: &App) -> Vec<MenuEntry> {
         .icon(IconName::Play)
         .disabled(busy),
         MenuEntry::action(t!("instance.tabs.settings"), move |window, cx| {
-            super::instance_settings::open(settings.clone(), false, window, cx)
+            settings::open(settings.clone(), false, window, cx)
         })
         .icon(IconName::Settings),
     ];
@@ -380,7 +384,7 @@ fn instance_menu(id: &str, name: &str, cx: &App) -> Vec<MenuEntry> {
     entries.push(MenuEntry::Separator);
     entries.push(
         MenuEntry::action(t!("instance.delete"), move |_, cx| {
-            super::instance_settings::confirm_delete(delete.clone(), name.clone(), cx)
+            settings::confirm_delete(delete.clone(), name.clone(), cx)
         })
         .icon(IconName::Trash)
         .danger()
@@ -413,7 +417,7 @@ fn drop_zone(cx: &App) -> impl IntoElement {
                 .map(|e| e.to_string_lossy().to_lowercase())
                 .unwrap_or_default();
             if matches!(ext.as_str(), "riven" | "mrpack" | "zip") {
-                super::new_instance::open_file(path, window, cx);
+                create::open_file(path, window, cx);
             } else {
                 moonglass::toast::show(
                     moonglass::toast::ToastKind::Error,
@@ -554,7 +558,7 @@ impl Render for RivenApp {
             }
             _ => None,
         };
-        let mut title_bar = moonglass::TitleBar::new("Riven Launcher").logo(super::assets::LOGO);
+        let mut title_bar = moonglass::TitleBar::new("Riven Launcher").logo(assets::LOGO);
         if let Some(update) = super::updater::title_button(cx) {
             title_bar = title_bar.actions(update);
         }
@@ -596,7 +600,7 @@ impl Render for RivenApp {
             });
         }
         let toast_bottom = if bar.is_some() { 88. } else { 16. };
-        let (invites, invites_room) = super::play::invite_cards(window, cx);
+        let (invites, invites_room) = crate::gui::play::invite_cards(window, cx);
         let toasts = moonglass::toast::render(toast_bottom + invites_room, window, cx);
         let state = self.state.clone();
         let back = self.state.clone();

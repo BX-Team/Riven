@@ -9,7 +9,8 @@ use riven_format::{Entry, Reason, Side, SourceKind, UpdatePolicy};
 use rust_i18n::t;
 
 use super::{DevView, Edge, Tab, Updates, View, dialogs};
-use crate::gui::state::AppState;
+use crate::gui::common::runtime;
+use crate::gui::common::state::AppState;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     ActionMenu, Button, IconName, MenuEntry, TextField, h_flex, icon, scrollbar, tooltip, v_flex,
@@ -496,10 +497,7 @@ impl DevView {
         self.updates = Updates::Checking;
         cx.notify();
         cx.spawn(async move |this, cx| {
-            let result =
-                crate::gui::runtime::spawn(
-                    async move { author::plan_updates(&ws, &[], None).await },
-                )
+            let result = runtime::spawn(async move { author::plan_updates(&ws, &[], None).await })
                 .await
                 .unwrap_or_else(|_| Err(author::AuthorError::NoDataDir));
             let _ = this.update(cx, |this, cx| {

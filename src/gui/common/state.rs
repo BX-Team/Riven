@@ -5,6 +5,8 @@ use riven_format::{Account, Accounts, Instance, Settings};
 use riven_launch::instances::Instances;
 
 use super::session::Session;
+use crate::gui::instance::mods;
+use crate::gui::shell::updater;
 use moonglass::{ContextMenu, MenuEntry, Modal};
 
 /// The screen shown next to the sidebar.
@@ -47,8 +49,8 @@ pub struct AppState {
     pub modpack_updates: HashMap<String, riven_launch::modpack::Newer>,
     /// `(read, to read)` while an instance's content files are hashed, by instance id.
     pub scans: HashMap<String, (usize, usize)>,
-    pub(super) ticking: bool,
-    pub update: super::updater::Update,
+    pub ticking: bool,
+    pub update: updater::Update,
     /// An instance whose view should switch to its Worlds tab; the view clears it.
     pub show_worlds: Option<String>,
 }
@@ -98,7 +100,7 @@ async fn fetch_picture(dir: &std::path::Path, url: &str) -> Option<std::path::Pa
     if path.is_file() {
         return Some(path);
     }
-    let png = tokio::task::spawn_blocking(move || super::mods::picture(&bytes))
+    let png = tokio::task::spawn_blocking(move || mods::picture(&bytes))
         .await
         .ok()??;
     forget_heads(dir, &prefix);
@@ -397,7 +399,7 @@ impl AppState {
         worn: Vec<(String, Option<riven_play::skins::Skin>)>,
         cx: &mut Context<Self>,
     ) {
-        let Some(dir) = super::mods::cache_dir().map(|d| d.join("skins")) else {
+        let Some(dir) = mods::cache_dir().map(|d| d.join("skins")) else {
             return;
         };
         let worn: Vec<(String, Option<riven_play::skins::Skin>)> = worn
@@ -424,7 +426,7 @@ impl AppState {
                             Some(path)
                         } else {
                             let png = riven_play::skins::download(&skin.url).await.ok();
-                            match png.as_deref().and_then(super::mods::skin_head) {
+                            match png.as_deref().and_then(mods::skin_head) {
                                 Some(head) => {
                                     forget_heads(&dir, &prefix);
                                     let _ = std::fs::create_dir_all(&dir);
@@ -463,7 +465,7 @@ impl AppState {
     /// Shows the cached pictures at `urls` at once, then fetches each once per run:
     /// a GitHub avatar keeps its address when the picture behind it changes.
     pub fn want_pictures(&mut self, urls: Vec<String>, cx: &mut Context<Self>) {
-        let Some(dir) = super::mods::cache_dir().map(|d| d.join("pictures")) else {
+        let Some(dir) = mods::cache_dir().map(|d| d.join("pictures")) else {
             return;
         };
         let new: Vec<String> = urls
@@ -504,7 +506,7 @@ impl AppState {
 
     /// Shows the cached heads of `ids` at once, then fetches them again in the background.
     fn fetch_skins(&mut self, ids: Vec<String>, cx: &mut Context<Self>) {
-        let Some(dir) = super::mods::cache_dir().map(|d| d.join("skins")) else {
+        let Some(dir) = mods::cache_dir().map(|d| d.join("skins")) else {
             return;
         };
         for id in &ids {
@@ -517,7 +519,7 @@ impl AppState {
             let dir = dir.clone();
             let fetched = super::runtime::spawn(async move {
                 let skin = riven_launch::accounts::skin(&id).await.ok()?;
-                let head = super::mods::skin_head(&skin)?;
+                let head = mods::skin_head(&skin)?;
                 std::fs::create_dir_all(&dir).ok()?;
                 let path = dir.join(format!("{id}-{:016x}.png", fnv(&head)));
                 if !path.is_file() {

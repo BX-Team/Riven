@@ -10,8 +10,14 @@ use riven_launch::worlds::{self, Backup, Difficulty, GameMode, World};
 use rust_i18n::t;
 
 use super::quick_play::{ServerRow, read_servers};
-use super::runtime;
-use super::state::AppState;
+use crate::gui::common::runtime;
+use crate::gui::common::session;
+use crate::gui::common::sharp;
+use crate::gui::common::state::AppState;
+use crate::gui::common::time;
+use crate::gui::shell::launch_bar;
+use crate::gui::widgets::dialog;
+use crate::gui::widgets::file_tree;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     ActionMenu, Button, ButtonSize, IconName, MenuEntry, Tone, W_SEMIBOLD, chip, h_flex, icon,
@@ -242,14 +248,14 @@ impl WorldsView {
         let backups: Vec<&Backup> = self.rows.iter().flat_map(|r| &r.backups).collect();
         let mut parts = vec![
             t!("worlds.count", n = self.rows.len()).to_string(),
-            super::settings::human_size(size),
+            crate::gui::settings::human_size(size),
         ];
         if !backups.is_empty() {
             parts.push(
                 t!(
                     "worlds.backups_total",
                     n = backups.len(),
-                    size = super::settings::human_size(backups.iter().map(|b| b.size).sum())
+                    size = crate::gui::settings::human_size(backups.iter().map(|b| b.size).sum())
                 )
                 .to_string(),
             );
@@ -262,7 +268,7 @@ impl WorldsView {
             .read(cx)
             .sessions
             .get(&self.id)
-            .is_some_and(super::session::Session::busy)
+            .is_some_and(session::Session::busy)
     }
 
     fn menu(&self, row: &Row, view: WeakEntity<Self>, cx: &Context<Self>) -> Vec<MenuEntry> {
@@ -345,7 +351,7 @@ impl WorldsView {
         entries.push(
             MenuEntry::action(t!("worlds.delete"), move |_, cx| {
                 let (view, folder) = (view.clone(), folder.clone());
-                super::dialogs::confirm(
+                dialog::confirm(
                     t!("worlds.delete_title", name = name),
                     t!("worlds.delete_body"),
                     t!("mods.delete"),
@@ -411,24 +417,20 @@ impl WorldsView {
         let last_backup = match row.backups.first() {
             Some(b) => t!(
                 "worlds.last_backup",
-                time = super::time::since(b.created),
+                time = time::since(b.created),
                 n = row.backups.len()
             )
             .to_string(),
             None => t!("worlds.no_backups").to_string(),
         };
         let meta = [
-            t!(
-                "worlds.played",
-                time = super::time::since(world.last_played)
-            )
-            .to_string(),
-            super::settings::human_size(world.size),
+            t!("worlds.played", time = time::since(world.last_played)).to_string(),
+            crate::gui::settings::human_size(world.size),
             last_backup,
         ]
         .join(" · ");
         let picture = match &world.icon {
-            Some(path) => img(super::sharp::image(path.clone(), ICON))
+            Some(path) => img(sharp::image(path.clone(), ICON))
                 .size(px(ICON))
                 .flex_none()
                 .rounded(px(9.))
@@ -489,12 +491,7 @@ impl WorldsView {
                 .label(t!("worlds.play"))
                 .disabled(self.running(cx) || self.busy.is_some())
                 .on_click(move |_, window, cx| {
-                    super::launch_bar::launch(
-                        &id,
-                        Some(QuickPlay::World(folder.clone())),
-                        window,
-                        cx,
-                    )
+                    launch_bar::launch(&id, Some(QuickPlay::World(folder.clone())), window, cx)
                 })
         });
         hover
@@ -508,7 +505,7 @@ impl WorldsView {
             .border_color(border)
             .bg(c.panel)
             .on_mouse_down(MouseButton::Right, move |event, _, cx| {
-                super::file_tree::open_menu(event.position, menu_entries.clone(), cx)
+                file_tree::open_menu(event.position, menu_entries.clone(), cx)
             })
             .child(picture)
             .child(
@@ -618,7 +615,7 @@ impl WorldsView {
                                 Some(at) => t!(
                                     "worlds.joined",
                                     address = server.address.clone(),
-                                    time = super::time::since(at)
+                                    time = time::since(at)
                                 )
                                 .to_string(),
                                 None => server.address.clone(),
@@ -632,7 +629,7 @@ impl WorldsView {
                     .label(t!("worlds.join"))
                     .disabled(self.running(cx))
                     .on_click(move |_, window, cx| {
-                        super::launch_bar::launch(
+                        launch_bar::launch(
                             &id,
                             Some(QuickPlay::Server(address.clone())),
                             window,
@@ -776,7 +773,7 @@ fn open_backups(view: Entity<WorldsView>, folder: String, name: String, cx: &mut
         name,
         asking: None,
     });
-    super::dialogs::open(dialog.into(), 560., cx);
+    dialog::open(dialog.into(), 560., cx);
 }
 
 impl BackupsDialog {
@@ -812,7 +809,7 @@ impl BackupsDialog {
                     .child(
                         div()
                             .font_weight(W_SEMIBOLD)
-                            .child(super::time::since(backup.created)),
+                            .child(time::since(backup.created)),
                     )
                     .child(
                         div()
@@ -822,7 +819,7 @@ impl BackupsDialog {
                             .child(match asking {
                                 Some(Ask::Restore) => t!("worlds.restore_body").to_string(),
                                 Some(Ask::Delete) => t!("worlds.delete_backup_body").to_string(),
-                                None => super::settings::human_size(backup.size),
+                                None => crate::gui::settings::human_size(backup.size),
                             }),
                     ),
             );
@@ -974,10 +971,10 @@ impl Render for BackupsDialog {
             format!(
                 "{} · {}",
                 t!("worlds.backups", n = backups.len()),
-                super::settings::human_size(total)
+                crate::gui::settings::human_size(total)
             )
         };
-        super::dialogs::dialog_shell(
+        dialog::dialog_shell(
             t!("worlds.backups_title", name = self.name.clone()),
             description,
             body,

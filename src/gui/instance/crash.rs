@@ -8,7 +8,8 @@ use gpui::{
 use riven_launch::crash::{Cause, Dependency, Diagnosis, Native, Ticking, TickingKind, Vendor};
 use rust_i18n::t;
 
-use super::state::AppState;
+use crate::gui::common::state::AppState;
+use crate::gui::widgets::dialog;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::toast::ToastKind;
 use moonglass::{Button, ButtonSize, h_flex, v_flex};
@@ -109,7 +110,7 @@ fn vendor_name(vendor: Vendor) -> &'static str {
 
 pub fn open(id: String, diagnosis: Diagnosis, cx: &mut App) {
     let view = cx.new(|_| CrashDialog { id, diagnosis });
-    super::dialogs::open(view.into(), 620., cx);
+    dialog::open(view.into(), 620., cx);
 }
 
 struct CrashDialog {
@@ -272,7 +273,7 @@ impl Render for CrashDialog {
                     .on_click(move |_, _, cx| cx.open_with_system(&report)),
             );
         }
-        super::dialogs::dialog_shell(summary(cause), explanation(cause), body, buttons, cx)
+        dialog::dialog_shell(summary(cause), explanation(cause), body, buttons, cx)
     }
 }
 

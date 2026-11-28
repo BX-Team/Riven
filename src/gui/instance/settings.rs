@@ -16,11 +16,16 @@ use riven_sync::remote;
 use riven_sync::update::Request;
 use rust_i18n::t;
 
-use super::java_picker::JavaPicker;
-use super::memory_slider::MemorySlider;
-use super::runtime;
-use super::settings::Tweak;
-use super::state::AppState;
+use crate::gui::common::pick;
+use crate::gui::common::runtime;
+use crate::gui::common::session;
+use crate::gui::common::state::AppState;
+use crate::gui::settings::Tweak;
+use crate::gui::shell::launch_bar;
+use crate::gui::widgets::dialog;
+use crate::gui::widgets::help;
+use crate::gui::widgets::java_picker::JavaPicker;
+use crate::gui::widgets::memory_slider::MemorySlider;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     self, Button, ButtonSize, Dropdown, IconName, MenuItem, Section, Switch, TextArea, TextField,
@@ -322,7 +327,7 @@ impl InstanceSettings {
         let minecraft = self.instance.minecraft.clone();
         cx.spawn(async move |this, cx| {
             let builds = runtime::spawn(async move {
-                super::dialogs::game_meta()
+                dialog::game_meta()
                     .loader_versions(loader.kind, &minecraft)
                     .await
             })
@@ -342,7 +347,7 @@ impl InstanceSettings {
     fn pick_icon(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (store, id) = (self.store.clone(), self.id.clone());
         cx.spawn_in(window, async move |this, cx| {
-            let paths = super::pick::files(t!("pick.images"), super::pick::IMAGES, false).await;
+            let paths = pick::files(t!("pick.images"), pick::IMAGES, false).await;
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
@@ -368,12 +373,11 @@ impl InstanceSettings {
 
     fn load_releases(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
-            let releases =
-                runtime::spawn(async { super::dialogs::game_meta().minecraft_releases().await })
-                    .await
-                    .ok()
-                    .and_then(Result::ok)
-                    .unwrap_or_default();
+            let releases = runtime::spawn(async { dialog::game_meta().minecraft_releases().await })
+                .await
+                .ok()
+                .and_then(Result::ok)
+                .unwrap_or_default();
             let _ = this.update(cx, |this, cx| {
                 this.releases = releases.into_iter().map(Into::into).collect();
                 cx.notify();
@@ -396,7 +400,7 @@ impl InstanceSettings {
             let mc = minecraft.clone();
             let found = runtime::spawn(async move {
                 match loader {
-                    Some(kind) => super::dialogs::game_meta()
+                    Some(kind) => dialog::game_meta()
                         .loader_version(kind, &mc)
                         .await
                         .map(|version| Some(Loader { kind, version }))
@@ -546,13 +550,13 @@ impl InstanceSettings {
         let played = AppState::global(cx)
             .read(cx)
             .instance(&self.id)
-            .and_then(super::launch_bar::played);
+            .and_then(launch_bar::played);
         let version: AnyElement = if self.from_pack {
             div()
                 .text_color(c.muted)
                 .child(format!(
                     "{} · {}",
-                    super::launch_bar::loader_label(&self.instance),
+                    launch_bar::loader_label(&self.instance),
                     t!("instance_settings.set_by_pack")
                 ))
                 .into_any_element()
@@ -569,7 +573,7 @@ impl InstanceSettings {
             let loaders = LOADERS
                 .iter()
                 .enumerate()
-                .map(|(i, l)| MenuItem::new(i.to_string(), super::dialogs::loader_label(*l)))
+                .map(|(i, l)| MenuItem::new(i.to_string(), dialog::loader_label(*l)))
                 .collect();
             let pick_mc = cx.entity().downgrade();
             let pick_loader = pick_mc.clone();
@@ -644,7 +648,7 @@ impl InstanceSettings {
         let pack_icon = self.store.has_pack_icon(&self.id);
         let icon_row = h_flex()
             .gap(px(10.))
-            .child(super::launch_bar::instance_tile(
+            .child(launch_bar::instance_tile(
                 &self.instance.name,
                 icon_path.as_ref(),
                 40.,
@@ -882,7 +886,7 @@ impl InstanceSettings {
 }
 
 pub fn confirm_delete(id: String, name: String, cx: &mut App) {
-    super::dialogs::confirm(
+    dialog::confirm(
         t!("confirm.delete_instance_title", name = name),
         t!("confirm.delete_instance_body"),
         t!("instance.delete"),
@@ -896,7 +900,7 @@ pub fn confirm_delete(id: String, name: String, cx: &mut App) {
 
 /// Asks before letting the player add mods to a pack instance.
 pub fn confirm_unlock(id: String, cx: &mut App) {
-    super::dialogs::confirm(
+    dialog::confirm(
         t!("confirm.unlock_title"),
         t!("confirm.unlock_body"),
         t!("confirm.unlock_action"),
@@ -1068,7 +1072,7 @@ impl InstanceSettings {
             .read(cx)
             .sessions
             .get(&self.id)
-            .is_some_and(super::session::Session::busy);
+            .is_some_and(session::Session::busy);
         let view = cx.entity().downgrade();
         let upstream = pack.upstream.as_ref();
         let source = match (
@@ -1253,7 +1257,7 @@ impl InstanceSettings {
                                     )
                                     .width(px(160.)),
                                 )
-                                .child(super::help::button(
+                                .child(help::button(
                                     "help-channel",
                                     "cli/installing#riven-install",
                                     cx,
@@ -1404,7 +1408,7 @@ impl InstanceSettings {
             .read(cx)
             .sessions
             .get(&self.id)
-            .is_some_and(super::session::Session::busy);
+            .is_some_and(session::Session::busy);
         let (id, name) = (self.id.clone(), self.instance.name.clone());
         h_flex()
             .id("instance-delete")
@@ -1546,5 +1550,5 @@ pub fn open(id: String, pack: bool, window: &mut Window, cx: &mut App) {
         }
         view
     });
-    super::dialogs::open(view.into(), WIDTH, cx);
+    dialog::open(view.into(), WIDTH, cx);
 }

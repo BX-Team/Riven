@@ -9,9 +9,9 @@ use gpui::{
 use gpui_base::input::{Editor, EditorState, InputEvent};
 use rust_i18n::t;
 
-use super::code_editor;
-use super::file_tree::{self, FileTree, Node, TreeEvent, is_image};
-use super::runtime;
+use crate::gui::common::runtime;
+use crate::gui::widgets::code_editor;
+use crate::gui::widgets::file_tree::{self, FileTree, Node, TreeEvent, is_image};
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, IconName, MenuEntry, h_flex, icon, v_flex};
 

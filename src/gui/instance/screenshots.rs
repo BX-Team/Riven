@@ -8,8 +8,13 @@ use gpui::{
 };
 use rust_i18n::t;
 
-use super::runtime;
-use super::state::AppState;
+use crate::gui::common::clipboard;
+use crate::gui::common::runtime;
+use crate::gui::common::state::AppState;
+use crate::gui::common::time;
+use crate::gui::shell::app;
+use crate::gui::widgets::dialog;
+use crate::gui::widgets::file_tree;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, IconName, MenuEntry, h_flex, scrollbar, v_flex};
 
@@ -181,13 +186,13 @@ impl ScreenshotsView {
             MenuEntry::action(t!("mods.show_file"), move |_, cx| cx.reveal_path(&show))
                 .icon(IconName::Folder),
             MenuEntry::action(t!("screenshots.copy"), move |_, cx| {
-                super::clipboard::copy_image(&copy, cx)
+                clipboard::copy_image(&copy, cx)
             })
             .icon(IconName::Copy),
             MenuEntry::Separator,
             MenuEntry::action(t!("mods.delete"), move |_, cx| {
                 let (view, path) = (view.clone(), delete.clone());
-                super::dialogs::confirm(
+                dialog::confirm(
                     t!("screenshots.delete_title", name = name),
                     t!("screenshots.delete_body"),
                     t!("mods.delete"),
@@ -219,7 +224,7 @@ impl ScreenshotsView {
                     open_viewer(opened.clone(), view.clone(), window, cx)
                 })
                 .on_mouse_down(MouseButton::Right, move |event, _, cx| {
-                    super::file_tree::open_menu(event.position, entries.clone(), cx)
+                    file_tree::open_menu(event.position, entries.clone(), cx)
                 })
                 .child(
                     div()
@@ -242,7 +247,7 @@ impl ScreenshotsView {
                         .text_size(px(12.))
                         .text_color(c.text2)
                         .truncate()
-                        .child(super::time::ago(shot.modified)),
+                        .child(time::ago(shot.modified)),
                 )
                 .into_any_element(),
         )
@@ -252,7 +257,7 @@ impl ScreenshotsView {
 impl Render for ScreenshotsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = cx.theme().colors;
-        let width = f32::from(window.viewport_size().width) - super::app::SIDEBAR_WIDTH - 36.;
+        let width = f32::from(window.viewport_size().width) - app::SIDEBAR_WIDTH - 36.;
         self.columns = ((width + GAP) / (TILE_WIDTH + GAP)).floor().max(1.) as usize;
         let columns = self.columns;
         let rows = self.shots.len().div_ceil(columns);
@@ -395,7 +400,7 @@ impl Render for Viewer {
                             .on_click({
                                 let view = cx.entity_id();
                                 move |_, _, cx| {
-                                    super::clipboard::copy_image(&copy, cx);
+                                    clipboard::copy_image(&copy, cx);
                                     moonglass::copy::mark("viewer-copy".into(), view, cx);
                                 }
                             }),
@@ -419,7 +424,7 @@ impl Render for Viewer {
                             .tooltip(t!("mods.delete"))
                             .on_click(move |_, _, cx| {
                                 let (view, path) = (view.clone(), delete.clone());
-                                super::dialogs::confirm(
+                                dialog::confirm(
                                     t!("screenshots.delete_title", name = name),
                                     t!("screenshots.delete_body"),
                                     t!("mods.delete"),
@@ -446,5 +451,5 @@ impl Render for Viewer {
 fn open_viewer(shot: Shot, view: WeakEntity<ScreenshotsView>, window: &mut Window, cx: &mut App) {
     let width = (f32::from(window.viewport_size().width) - 120.).min(1400.);
     let viewer = cx.new(|_| Viewer { shot, view });
-    super::dialogs::open(viewer.into(), width, cx);
+    dialog::open(viewer.into(), width, cx);
 }

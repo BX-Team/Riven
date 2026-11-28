@@ -9,11 +9,14 @@ use gpui::{
 use riven_format::ThemeMode;
 use rust_i18n::t;
 
-use super::java_picker::JavaPicker;
-use super::memory_slider::MemorySlider;
-use super::new_instance::Mode;
-use super::settings::{prefs, reapply_theme, theme_picker, write};
-use super::state::AppState;
+use crate::gui::common::assets;
+use crate::gui::common::state::AppState;
+use crate::gui::instance::create;
+use crate::gui::instance::create::Mode;
+use crate::gui::settings::{prefs, reapply_theme, theme_picker, write};
+use crate::gui::widgets::dialog;
+use crate::gui::widgets::java_picker::JavaPicker;
+use crate::gui::widgets::memory_slider::MemorySlider;
 use moonglass::theme::{self, ActiveTheme as _};
 use moonglass::{
     Button, ButtonSize, Dropdown, IconName, MenuItem, W_SEMIBOLD, h_flex, icon, motion, v_flex,
@@ -56,8 +59,8 @@ impl Welcome {
     }
 
     /// Brings the setup back after an account dialog, on the account step.
-    fn back_here(this: Entity<Self>) -> super::dialogs::Back {
-        Rc::new(move |cx| super::dialogs::open(this.clone().into(), WIDTH, cx))
+    fn back_here(this: Entity<Self>) -> dialog::Back {
+        Rc::new(move |cx| dialog::open(this.clone().into(), WIDTH, cx))
     }
 
     fn render_look(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -85,7 +88,7 @@ impl Welcome {
         };
         v_flex()
             .gap(px(16.))
-            .child(super::dialogs::field(
+            .child(dialog::field(
                 t!("settings.language"),
                 Dropdown::new(
                     "welcome-language",
@@ -93,7 +96,7 @@ impl Welcome {
                     Some(s.language.clone().unwrap_or("system".into()).into()),
                     |v, _, cx| {
                         let lang = (v.as_ref() != "system").then(|| v.to_string());
-                        super::set_language(lang.as_deref(), cx);
+                        crate::gui::set_language(lang.as_deref(), cx);
                         write(cx, |s| s.language = lang);
                         cx.refresh_windows();
                     },
@@ -101,7 +104,7 @@ impl Welcome {
                 .width(px(260.)),
                 cx,
             ))
-            .child(super::dialogs::field(
+            .child(dialog::field(
                 t!("settings.theme_mode"),
                 h_flex()
                     .gap(px(8.))
@@ -145,12 +148,12 @@ impl Welcome {
     fn render_java(&self, cx: &mut Context<Self>) -> AnyElement {
         v_flex()
             .gap(px(16.))
-            .child(super::dialogs::field(
+            .child(dialog::field(
                 t!("welcome.java"),
                 div().child(self.java.clone()),
                 cx,
             ))
-            .child(super::dialogs::field(
+            .child(dialog::field(
                 t!("welcome.memory"),
                 div().child(self.memory.clone()),
                 cx,
@@ -203,7 +206,7 @@ impl Welcome {
                     .w(px(300.))
                     .label(t!("accounts.add_microsoft"))
                     .on_click(move |_, _, cx| {
-                        super::dialogs::open_add_microsoft_then(Some(microsoft.clone()), cx)
+                        dialog::open_add_microsoft_then(Some(microsoft.clone()), cx)
                     }),
             )
             .child(
@@ -213,7 +216,7 @@ impl Welcome {
                     .w(px(300.))
                     .label(t!("accounts.add_offline"))
                     .on_click(move |_, window, cx| {
-                        super::dialogs::open_add_offline_then(Some(offline.clone()), window, cx)
+                        dialog::open_add_offline_then(Some(offline.clone()), window, cx)
                     }),
             )
             .into_any_element()
@@ -289,7 +292,7 @@ impl Welcome {
                                 .cursor_pointer()
                                 .on_click(move |_, window, cx| {
                                     write(cx, |s| s.onboarded = true);
-                                    super::new_instance::open_mode(mode, window, cx);
+                                    create::open_mode(mode, window, cx);
                                 })
                                 .child(
                                     v_flex()
@@ -377,7 +380,7 @@ impl Render for Welcome {
         });
         let head = h_flex()
             .gap(px(14.))
-            .child(gpui::img(super::assets::LOGO).size(px(40.)).flex_none())
+            .child(gpui::img(assets::LOGO).size(px(40.)).flex_none())
             .child(
                 v_flex()
                     .flex_1()
@@ -419,5 +422,5 @@ pub fn open_if_new(cx: &mut App) {
         return;
     }
     let view = cx.new(Welcome::new);
-    super::dialogs::open(view.into(), WIDTH, cx);
+    dialog::open(view.into(), WIDTH, cx);
 }

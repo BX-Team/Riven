@@ -1,3 +1,5 @@
+pub mod licenses;
+
 use std::path::{Path, PathBuf};
 
 use gpui::prelude::FluentBuilder as _;
@@ -10,11 +12,16 @@ use gpui_base::input::{InputEvent, InputState, TextareaState};
 use riven_format::{AccountKind, Settings as Prefs, ThemeMode};
 use rust_i18n::t;
 
-use super::app::{SIDEBAR_WIDTH, nav_row};
-use super::java_picker::JavaPicker;
-use super::memory_slider::MemorySlider;
-use super::runtime;
-use super::state::AppState;
+use crate::gui::common::assets;
+use crate::gui::common::runtime;
+use crate::gui::common::sound;
+use crate::gui::common::state::AppState;
+use crate::gui::shell::app::{SIDEBAR_WIDTH, nav_row};
+use crate::gui::shell::launch_bar;
+use crate::gui::shell::updater;
+use crate::gui::widgets::dialog;
+use crate::gui::widgets::java_picker::JavaPicker;
+use crate::gui::widgets::memory_slider::MemorySlider;
 use moonglass::theme::{self, ActiveTheme as _};
 use moonglass::{
     self, Button, ButtonSize, Dropdown, IconName, MenuItem, Section, Switch, TextArea, TextField,
@@ -332,7 +339,11 @@ impl SettingsView {
         let mut subs = Vec::new();
         // On Linux the desktop's light or dark mode arrives from the portal after startup.
         subs.push(cx.observe_window_appearance(window, |_, _, cx| reapply_theme(cx)));
-        subs.push(cx.observe(&super::play::PlayState::global(cx), |_, _, cx| cx.notify()));
+        subs.push(
+            cx.observe(&crate::gui::play::PlayState::global(cx), |_, _, cx| {
+                cx.notify()
+            }),
+        );
         for kind in FIELDS {
             let value = kind.read(prefs(cx));
             let input = cx.new(|cx| InputState::new(window, cx).default_value(value));
@@ -747,7 +758,7 @@ impl SettingsView {
             let remove_id = a.id.clone();
             let remove_name = a.name.clone();
             let taken = a.kind == AccountKind::Offline
-                && super::play::PlayState::global(cx)
+                && crate::gui::play::PlayState::global(cx)
                     .read(cx)
                     .is_taken(&a.name);
             let kind = match a.kind {
@@ -761,9 +772,9 @@ impl SettingsView {
                     .px(px(18.))
                     .py(px(12.))
                     .child(
-                        super::launch_bar::account_tile(
+                        launch_bar::account_tile(
                             &a.name,
-                            super::launch_bar::account_head(a, cx).as_deref(),
+                            launch_bar::account_head(a, cx).as_deref(),
                             36.,
                             6.,
                             cx,
@@ -809,7 +820,7 @@ impl SettingsView {
                             .icon(IconName::Trash)
                             .tooltip(t!("accounts.remove"))
                             .on_click(move |_, _, cx| {
-                                super::dialogs::confirm_remove_account(
+                                dialog::confirm_remove_account(
                                     remove_id.clone(),
                                     remove_name.clone(),
                                     cx,
@@ -818,7 +829,7 @@ impl SettingsView {
                     ),
             );
         }
-        let bxid = super::play::PlayState::enabled(cx);
+        let bxid = crate::gui::play::PlayState::enabled(cx);
         vec![
             Section::new()
                 .row(setting_row(
@@ -856,7 +867,7 @@ impl SettingsView {
                                         .size(ButtonSize::Md)
                                         .icon(IconName::Play)
                                         .tooltip(t!("bxid.sound_test"))
-                                        .on_click(|_, _, _| super::sound::chime()),
+                                        .on_click(|_, _, _| sound::chime()),
                                 )
                                 .child(
                                     Switch::new("bxid-sound", sound)
@@ -871,7 +882,7 @@ impl SettingsView {
                 })
                 .into_any_element(),
             if bxid {
-                super::play::accounts_card(cx)
+                crate::gui::play::accounts_card(cx)
             } else {
                 div().into_any_element()
             },
@@ -883,13 +894,13 @@ impl SettingsView {
                         .primary()
                         .size(ButtonSize::Md)
                         .label(t!("accounts.add_microsoft"))
-                        .on_click(|_, _, cx| super::dialogs::open_add_microsoft(cx)),
+                        .on_click(|_, _, cx| dialog::open_add_microsoft(cx)),
                 )
                 .child(
                     Button::new("settings-add-offline")
                         .size(ButtonSize::Md)
                         .label(t!("accounts.add_offline"))
-                        .on_click(|_, window, cx| super::dialogs::open_add_offline(window, cx)),
+                        .on_click(|_, window, cx| dialog::open_add_offline(window, cx)),
                 )
                 .into_any_element(),
         ]
@@ -955,7 +966,7 @@ impl SettingsView {
                                 .label(t!("folders.clear"))
                                 .on_click(move |_, _, cx| {
                                     let view = view.clone();
-                                    super::dialogs::confirm(
+                                    dialog::confirm(
                                         t!("confirm.clear_cache_title"),
                                         t!("confirm.clear_cache_body"),
                                         t!("folders.clear"),
@@ -975,7 +986,7 @@ impl SettingsView {
                                 .label(t!("folders.sweep"))
                                 .on_click(move |_, _, cx| {
                                     let view = view.clone();
-                                    super::dialogs::confirm(
+                                    dialog::confirm(
                                         t!("confirm.sweep_store_title"),
                                         t!("confirm.sweep_store_body"),
                                         t!("folders.sweep"),
@@ -1051,7 +1062,7 @@ impl SettingsView {
         vec![
             h_flex()
                 .gap(px(16.))
-                .child(gpui::img(super::assets::LOGO).size(px(56.)).flex_none())
+                .child(gpui::img(assets::LOGO).size(px(56.)).flex_none())
                 .child(
                     v_flex()
                         .gap(px(2.))
@@ -1083,10 +1094,10 @@ impl SettingsView {
                         "licenses",
                         IconName::FileText,
                         t!("about.licenses").into(),
-                        t!("about.licenses_hint", n = super::licenses::count()).into(),
+                        t!("about.licenses_hint", n = licenses::count()).into(),
                         cx,
                     )
-                    .on_click(|_, window, cx| super::licenses::open(window, cx)),
+                    .on_click(|_, window, cx| licenses::open(window, cx)),
                 )
                 .child(
                     about_tile(
@@ -1164,7 +1175,7 @@ fn about_tile(
 
 /// Where the update check stands, the button that runs it, and whether it runs at startup.
 fn updates(cx: &App) -> AnyElement {
-    use super::updater::Update;
+    use crate::gui::shell::updater::Update;
     let update = &AppState::global(cx).read(cx).update;
     let (status, button) = match update {
         Update::Idle => (
@@ -1192,7 +1203,7 @@ fn updates(cx: &App) -> AnyElement {
                 .icon(IconName::Refresh)
                 .label(button)
                 .disabled(checking)
-                .on_click(|_, _, cx| super::updater::check_or_open(cx)),
+                .on_click(|_, _, cx| updater::check_or_open(cx)),
             cx,
         ))
         .row(setting_row(
@@ -1202,7 +1213,7 @@ fn updates(cx: &App) -> AnyElement {
                 .size(ButtonSize::Md)
                 .icon(IconName::BookOpen)
                 .label(t!("update.notes_show"))
-                .on_click(|_, _, cx| super::updater::open_notes(cx)),
+                .on_click(|_, _, cx| updater::open_notes(cx)),
             cx,
         ))
         .row(setting_row(

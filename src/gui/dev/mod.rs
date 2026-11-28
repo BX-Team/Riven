@@ -29,10 +29,12 @@ use riven_format::{Entry, Kind, PackPath, Project, Reason, Side};
 use riven_resolve::Plan;
 use rust_i18n::t;
 
-use super::app::placeholder;
-use super::file_tree::{FileTree, TreeEvent};
-use super::runtime;
-use super::state::AppState;
+use crate::gui::common::runtime;
+use crate::gui::common::state::AppState;
+use crate::gui::shell::app::placeholder;
+use crate::gui::widgets::code_editor;
+use crate::gui::widgets::dialog;
+use crate::gui::widgets::file_tree::{FileTree, TreeEvent};
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, IconName, h_flex, motion, v_flex};
 
@@ -167,7 +169,7 @@ struct OpenFile {
     saved: String,
     dirty: bool,
     /// Lines changed since `HEAD`, once its text is read; none outside a repository.
-    marks: Option<crate::gui::code_editor::ChangeMarks>,
+    marks: Option<code_editor::ChangeMarks>,
     _change: Subscription,
 }
 
@@ -781,7 +783,7 @@ impl DevView {
         {
             let view = cx.entity().downgrade();
             let path = path.clone();
-            super::dialogs::confirm(
+            dialog::confirm(
                 t!("dev.discard_title", name = path.file_name()),
                 t!("dev.discard_body"),
                 t!("dev.discard"),

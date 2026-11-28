@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use super::markdown::{self, Described};
+use crate::gui::widgets::markdown::{self, Described};
 use futures_util::{StreamExt as _, stream};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -23,12 +23,16 @@ use riven_sources::{Cache, Hit, Modrinth, Source as _, Support, Target};
 use rust_i18n::t;
 use tokio::sync::mpsc;
 
-use super::dev::{DevView, kind_label};
-use super::instance::InstanceView;
+use super::InstanceView;
 use super::mods;
-use super::pick;
-use super::runtime;
-use super::state::AppState;
+use crate::gui::common::pick;
+use crate::gui::common::runtime;
+use crate::gui::common::sharp;
+use crate::gui::common::state::AppState;
+use crate::gui::common::time;
+use crate::gui::dev::{DevView, kind_label};
+use crate::gui::shell::launch_bar;
+use crate::gui::widgets::dialog;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     Button, ButtonSize, Dropdown, IconName, MenuItem, Switch, Tabs, TextField, h_flex, icon,
@@ -320,7 +324,7 @@ fn summary(plans: &[Plan]) -> Option<SharedString> {
 fn logo(file: Option<&PathBuf>, size: f32, cx: &App) -> AnyElement {
     let c = cx.theme().colors;
     match file {
-        Some(path) => img(super::sharp::image(path.clone(), size))
+        Some(path) => img(sharp::image(path.clone(), size))
             .size(px(size))
             .flex_none()
             .rounded(px(size / 5.))
@@ -1068,7 +1072,7 @@ impl AddMods {
         v_flex()
             .gap(px(12.))
             .max_w(px(620.))
-            .child(super::dialogs::field(
+            .child(dialog::field(
                 t!("add_mods.link"),
                 TextField::new(&self.link),
                 cx,
@@ -1367,9 +1371,8 @@ impl Render for Details {
         };
         let stats = match ready {
             Some(page) => {
-                let updated = riven_launch::parse_rfc3339(&page.updated).map(|secs| {
-                    super::time::ago(std::time::UNIX_EPOCH + Duration::from_secs(secs))
-                });
+                let updated = riven_launch::parse_rfc3339(&page.updated)
+                    .map(|secs| time::ago(std::time::UNIX_EPOCH + Duration::from_secs(secs)));
                 let mut parts = vec![
                     format!("↓ {}", compact(page.downloads)),
                     format!("♥ {}", compact(page.followers)),
@@ -1578,7 +1581,7 @@ impl Render for AddMods {
             Some(target) if self.kind == Kind::Mod => t!(
                 "add_mods.description",
                 minecraft = target.minecraft,
-                loader = super::launch_bar::loader_display(target.loader)
+                loader = launch_bar::loader_display(target.loader)
             ),
             Some(target) => t!("add_content.description", minecraft = target.minecraft),
             None => t!("mods.needs_loader"),
@@ -1603,7 +1606,7 @@ impl Render for AddMods {
             );
         }
         match self.host {
-            Host::Project(_) => super::dialogs::dialog_shell_help(
+            Host::Project(_) => dialog::dialog_shell_help(
                 t!("dev.add_title"),
                 "cli/authoring#riven-add",
                 about,
@@ -1612,7 +1615,7 @@ impl Render for AddMods {
                 cx,
             ),
             Host::Instance { .. } => {
-                super::dialogs::dialog_shell(copy(self.kind, "title"), about, body, buttons, cx)
+                dialog::dialog_shell(copy(self.kind, "title"), about, body, buttons, cx)
             }
         }
     }
@@ -1626,7 +1629,7 @@ pub fn open(
     cx: &mut App,
 ) {
     let dialog = cx.new(|cx| AddMods::new(Host::Instance { id, view }, kind, window, cx));
-    super::dialogs::open(dialog.into(), WIDTH, cx);
+    dialog::open(dialog.into(), WIDTH, cx);
 }
 
 /// "Add content" of the developer section, starting on `kind`.
@@ -1637,5 +1640,5 @@ pub fn open_project(view: WeakEntity<DevView>, kind: Kind, window: &mut Window, 
         Kind::Mod
     };
     let dialog = cx.new(|cx| AddMods::new(Host::Project(view), kind, window, cx));
-    super::dialogs::open(dialog.into(), WIDTH, cx);
+    dialog::open(dialog.into(), WIDTH, cx);
 }

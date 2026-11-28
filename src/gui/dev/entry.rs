@@ -13,6 +13,9 @@ use rust_i18n::t;
 
 use super::DevView;
 use super::content::side_label;
+use crate::gui::common::runtime;
+use crate::gui::common::time;
+use crate::gui::instance::mods;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, IconName, Switch, h_flex, icon, motion, tile, v_flex};
 
@@ -89,7 +92,7 @@ fn channel_label(channel: Channel) -> &'static str {
 
 pub(super) fn published(version: &Version) -> String {
     riven_launch::parse_rfc3339(&version.published)
-        .map(|secs| crate::gui::time::ago(UNIX_EPOCH + Duration::from_secs(secs)))
+        .map(|secs| time::ago(UNIX_EPOCH + Duration::from_secs(secs)))
         .unwrap_or_default()
 }
 
@@ -144,12 +147,12 @@ impl DevView {
         let modrinth = ws.modrinth();
         let id = id.to_owned();
         cx.spawn(async move |this, cx| {
-            let found = crate::gui::runtime::spawn(async move {
+            let found = runtime::spawn(async move {
                 let info = modrinth.project(&project).await?;
                 let versions = modrinth.project_versions(&project).await?;
-                let icon = match (&info.icon_url, crate::gui::mods::cache_dir()) {
+                let icon = match (&info.icon_url, mods::cache_dir()) {
                     (Some(url), Some(dir)) => {
-                        crate::gui::mods::fetch_icon(&dir.join("icons"), &info.id, url).await
+                        mods::fetch_icon(&dir.join("icons"), &info.id, url).await
                     }
                     _ => None,
                 };

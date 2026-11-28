@@ -8,11 +8,11 @@ use riven_launch::update::{self, Edition, Install, Release};
 use rust_i18n::t;
 use tokio::sync::mpsc;
 
-use super::dialogs;
 use super::launch_bar::progress_bar;
-use super::markdown::{self, Block};
-use super::runtime;
-use super::state::AppState;
+use crate::gui::common::runtime;
+use crate::gui::common::state::AppState;
+use crate::gui::widgets::dialog;
+use crate::gui::widgets::markdown::{self, Block};
 use moonglass::theme::ActiveTheme as _;
 use moonglass::toast::ToastKind;
 use moonglass::{Button, ButtonSize, IconName, v_flex};
@@ -179,7 +179,7 @@ pub fn title_button(cx: &App) -> Option<AnyElement> {
 
 pub fn open(cx: &mut App) {
     let view = cx.new(UpdateDialog::new);
-    dialogs::open(view.into(), 520., cx);
+    dialog::open(view.into(), 520., cx);
 }
 
 /// The new version's notes and the button that installs it.
@@ -214,7 +214,7 @@ impl Render for UpdateDialog {
         let update = st.update.clone();
         let playing = st.sessions.values().any(|s| s.busy());
         let Some(release) = update.release().cloned() else {
-            return dialogs::dialog_shell(
+            return dialog::dialog_shell(
                 t!("update.check"),
                 t!("update.latest", version = update::CURRENT),
                 div(),
@@ -314,7 +314,7 @@ impl Render for UpdateDialog {
                     }),
             );
         }
-        dialogs::dialog_shell(
+        dialog::dialog_shell(
             t!("update.available_title", version = release.version),
             t!("update.current", version = update::CURRENT),
             body,
@@ -437,7 +437,7 @@ impl Render for NotesDialog {
             );
         }
         buttons.push(close_button(t!("common.close")));
-        dialogs::dialog_shell(
+        dialog::dialog_shell(
             t!("update.whats_new", version = update::CURRENT),
             t!("update.whats_new_hint"),
             div()
@@ -456,7 +456,7 @@ impl Render for NotesDialog {
 
 pub fn open_notes(cx: &mut App) {
     let view = cx.new(NotesDialog::new);
-    dialogs::open(view.into(), 560., cx);
+    dialog::open(view.into(), 560., cx);
 }
 
 #[cfg(test)]

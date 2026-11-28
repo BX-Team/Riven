@@ -8,8 +8,11 @@ use riven_format::PackPath;
 use rust_i18n::t;
 
 use super::{DevView, OVERRIDES, OpenFile, PROJECT_FILE, Tab, dialogs};
-use crate::gui::file_tree::{Node, TreeEvent, is_image};
-use crate::gui::{code_editor, runtime};
+use crate::gui::common::runtime;
+use crate::gui::widgets::code_editor;
+use crate::gui::widgets::dialog;
+use crate::gui::widgets::file_tree;
+use crate::gui::widgets::file_tree::{Node, TreeEvent, is_image};
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, IconName, MenuEntry, caption, h_flex, icon, motion, v_flex};
 use riven_build::git;
@@ -94,7 +97,7 @@ impl DevView {
             }
             TreeEvent::Menu { node, position } => {
                 let entries = self.tree_menu(node.as_ref(), cx);
-                crate::gui::file_tree::open_menu(*position, entries, cx);
+                file_tree::open_menu(*position, entries, cx);
             }
             TreeEvent::Move { from, to } => self.move_path(from, to, cx),
         }
@@ -409,7 +412,7 @@ impl DevView {
 
     fn confirm_delete(&self, path: PackPath, cx: &mut Context<Self>) {
         let view = cx.entity().downgrade();
-        crate::gui::dialogs::confirm(
+        dialog::confirm(
             t!("dev.delete_file_title", name = path.file_name()),
             t!("dev.delete_file_body"),
             t!("dev.remove"),

@@ -1,3 +1,14 @@
+pub mod add_mods;
+pub mod configs;
+pub mod crash;
+pub mod create;
+pub mod logs;
+pub mod mods;
+pub mod quick_play;
+pub mod screenshots;
+pub mod settings;
+pub mod worlds;
+
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -18,11 +29,15 @@ use riven_launch::instances::Instances;
 use riven_launch::own::Workbench;
 use riven_resolve::Plan;
 
-use super::logs::LogsView;
-use super::mods::{self, Identified, ModRow, ModsTable, Origin, SortBy};
-use super::runtime;
-use super::state::AppState;
-use super::time;
+use crate::gui::common::runtime;
+use crate::gui::common::session;
+use crate::gui::common::sharp;
+use crate::gui::common::state::AppState;
+use crate::gui::common::time;
+use crate::gui::shell::launch_bar;
+use crate::gui::widgets::dialog;
+use logs::LogsView;
+use mods::{Identified, ModRow, ModsTable, Origin, SortBy};
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     ActionMenu, Button, IconName, MenuEntry, Switch, Tabs, TextField, h_flex, icon, motion,
@@ -110,9 +125,9 @@ pub struct InstanceView {
     mods: ModsTable,
     scroll: UniformListScrollHandle,
     logs: Entity<LogsView>,
-    configs: Entity<super::configs::ConfigsView>,
-    screenshots: Entity<super::screenshots::ScreenshotsView>,
-    worlds: Entity<super::worlds::WorldsView>,
+    configs: Entity<configs::ConfigsView>,
+    screenshots: Entity<screenshots::ScreenshotsView>,
+    worlds: Entity<worlds::WorldsView>,
     loading: bool,
     /// Installed from a pack, so its mods stay locked until the player allows their own.
     from_pack: bool,
@@ -143,7 +158,7 @@ impl InstanceView {
                 .read(cx)
                 .sessions
                 .get(&self.id)
-                .is_some_and(|s| matches!(s.phase, super::session::Phase::Working { .. }))
+                .is_some_and(|s| matches!(s.phase, session::Phase::Working { .. }))
     }
 
     /// Modrinth projects among the files the table shows, as far as they are identified.
@@ -167,15 +182,15 @@ impl InstanceView {
         cx: &mut Context<Self>,
     ) -> Self {
         let game_dir = store.game_dir(&id);
-        let logs = super::logs::view(id.clone(), game_dir.clone(), cx);
+        let logs = logs::view(id.clone(), game_dir.clone(), cx);
         let configs = {
             let dir = game_dir.clone();
-            cx.new(|cx| super::configs::ConfigsView::new(dir, window, cx))
+            cx.new(|cx| configs::ConfigsView::new(dir, window, cx))
         };
-        let screenshots = cx.new(|_| super::screenshots::ScreenshotsView::new(game_dir.clone()));
+        let screenshots = cx.new(|_| screenshots::ScreenshotsView::new(game_dir.clone()));
         let worlds = {
             let (id, dir, game) = (id.clone(), store.dir(&id), game_dir.clone());
-            cx.new(|_| super::worlds::WorldsView::new(id, dir, game))
+            cx.new(|_| worlds::WorldsView::new(id, dir, game))
         };
         let search =
             cx.new(|cx| InputState::new(window, cx).placeholder(t!("mods.search").to_string()));
@@ -556,7 +571,7 @@ impl InstanceView {
             Origin::Pack => {
                 let row = row.clone();
                 let view = cx.entity().downgrade();
-                super::dialogs::confirm(
+                dialog::confirm(
                     t!("confirm.delete_mod_title", name = row.title),
                     t!("confirm.delete_pack_mod_body"),
                     t!("mods.delete"),
@@ -591,7 +606,7 @@ impl InstanceView {
             Origin::Manual => {
                 let file = row.file.clone();
                 let view = cx.entity().downgrade();
-                super::dialogs::confirm(
+                dialog::confirm(
                     t!("confirm.delete_mod_title", name = row.title),
                     t!("confirm.delete_mod_body"),
                     t!("mods.delete"),
@@ -723,9 +738,7 @@ impl InstanceView {
                     .ghost()
                     .icon(IconName::Settings)
                     .tooltip(t!("instance.tabs.settings"))
-                    .on_click(move |_, window, cx| {
-                        super::instance_settings::open(id.clone(), false, window, cx)
-                    })
+                    .on_click(move |_, window, cx| settings::open(id.clone(), false, window, cx))
             })
     }
 
@@ -793,7 +806,7 @@ impl InstanceView {
                 .disabled(!can_add)
                 .when(!can_add, |b| b.tooltip(t!("mods.needs_loader")))
                 .on_click(move |_, window, cx| {
-                    super::add_mods::open(id.clone(), kind, view.clone(), window, cx)
+                    add_mods::open(id.clone(), kind, view.clone(), window, cx)
                 })
                 .into_any_element(),
         );
@@ -804,7 +817,7 @@ impl InstanceView {
         let c = cx.theme().colors;
         let centered = self.centered_progress(cx);
         let card = centered
-            .then(|| super::launch_bar::progress_card(&self.id, window, cx))
+            .then(|| launch_bar::progress_card(&self.id, window, cx))
             .flatten();
         let dir = self.game_dir.join(folder(self.kind));
         let busy = self.working;
@@ -1094,7 +1107,7 @@ impl InstanceView {
                         .min_w_0()
                         .gap(px(10.))
                         .child(match &row.icon {
-                            Some(path) => img(super::sharp::image(path.clone(), 24.))
+                            Some(path) => img(sharp::image(path.clone(), 24.))
                                 .size(px(24.))
                                 .flex_none()
                                 .rounded(px(5.))

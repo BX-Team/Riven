@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
-use super::markdown::{self, Described};
+use crate::gui::widgets::markdown::{self, Described};
 use futures_util::{StreamExt as _, stream};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -21,11 +21,18 @@ use riven_sync::update::{self, Request};
 use rust_i18n::t;
 use tokio::sync::mpsc;
 
-use super::dialogs::{dialog_shell, field, game_meta, loader_label};
-use super::launch_bar::loader_display;
 use super::mods;
-use super::runtime;
-use super::state::{AppState, Route};
+use crate::gui::common::assets;
+use crate::gui::common::pick;
+use crate::gui::common::runtime;
+use crate::gui::common::sharp;
+use crate::gui::common::state::{AppState, Route};
+use crate::gui::common::time;
+use crate::gui::shell::launch_bar;
+use crate::gui::shell::launch_bar::loader_display;
+use crate::gui::widgets::dialog;
+use crate::gui::widgets::dialog::{dialog_shell, field, game_meta, loader_label};
+use crate::gui::widgets::help;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     Button, ButtonSize, Dropdown, IconName, MenuItem, Switch, Tabs, TextField, h_flex, icon,
@@ -638,7 +645,7 @@ impl NewInstance {
 
     fn pick_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |this, cx| {
-            let paths = super::pick::files(t!("pick.packs"), super::pick::PACKS, false).await;
+            let paths = pick::files(t!("pick.packs"), pick::PACKS, false).await;
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
@@ -939,7 +946,7 @@ impl NewInstance {
 
     fn pick_icon(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |this, cx| {
-            let paths = super::pick::files(t!("pick.images"), super::pick::IMAGES, false).await;
+            let paths = pick::files(t!("pick.images"), pick::IMAGES, false).await;
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
@@ -1174,9 +1181,8 @@ impl NewInstance {
         let picked = self.picked_version();
         let stats = match &page {
             Some(page) => {
-                let updated = riven_launch::parse_rfc3339(&page.updated).map(|secs| {
-                    super::time::ago(std::time::UNIX_EPOCH + Duration::from_secs(secs))
-                });
+                let updated = riven_launch::parse_rfc3339(&page.updated)
+                    .map(|secs| time::ago(std::time::UNIX_EPOCH + Duration::from_secs(secs)));
                 let mut parts = vec![
                     format!("↓ {}", compact(page.downloads)),
                     format!("♥ {}", compact(page.followers)),
@@ -1432,7 +1438,7 @@ impl NewInstance {
                 }))
                 .child(
                     icon(
-                        super::assets::loader_icon(*kind),
+                        assets::loader_icon(*kind),
                         if on { c.accent } else { c.muted },
                     )
                     .size(px(18.)),
@@ -1566,7 +1572,7 @@ impl NewInstance {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(icon(super::assets::loader_icon(kind), c.muted).size(px(24.)))
+                .child(icon(assets::loader_icon(kind), c.muted).size(px(24.)))
                 .into_any_element(),
         };
         let summary = v_flex()
@@ -1666,7 +1672,7 @@ impl NewInstance {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(icon(IconName::ExternalLink, c.text2))
                     .child(t!("new_instance.link").to_string())
-                    .child(super::help::button(
+                    .child(help::button(
                         "help-install-link",
                         "cli/installing#riven-install",
                         cx,
@@ -2003,13 +2009,7 @@ impl NewInstance {
             .child(
                 h_flex()
                     .gap(px(12.))
-                    .child(super::launch_bar::instance_tile(
-                        &release.name,
-                        None,
-                        40.,
-                        8.,
-                        cx,
-                    ))
+                    .child(launch_bar::instance_tile(&release.name, None, 40., 8., cx))
                     .child(
                         v_flex()
                             .min_w_0()
@@ -2099,7 +2099,7 @@ fn side_panel(height: f32, cx: &App) -> gpui::Stateful<gpui::Div> {
 fn logo(file: Option<&PathBuf>, size: f32, cx: &App) -> AnyElement {
     let c = cx.theme().colors;
     match file {
-        Some(path) => img(super::sharp::image(path.clone(), size))
+        Some(path) => img(sharp::image(path.clone(), size))
             .size(px(size))
             .flex_none()
             .rounded(px(size / 5.))
@@ -2240,7 +2240,7 @@ pub fn open(window: &mut Window, cx: &mut App) {
 
 pub fn open_mode(mode: Mode, window: &mut Window, cx: &mut App) {
     let form = cx.new(|cx| NewInstance::new(mode, window, cx));
-    super::dialogs::open(form.into(), WIDTH, cx);
+    dialog::open(form.into(), WIDTH, cx);
 }
 
 /// Opens the dialog on a pack link, as from a `riven://install` link.
@@ -2253,7 +2253,7 @@ pub fn open_link(link: &str, window: &mut Window, cx: &mut App) {
         form.check_link(cx);
         form
     });
-    super::dialogs::open(form.into(), WIDTH, cx);
+    dialog::open(form.into(), WIDTH, cx);
 }
 
 /// Opens the dialog on a pack file, as when one is dropped on the window.
@@ -2264,5 +2264,5 @@ pub fn open_file(path: &Path, window: &mut Window, cx: &mut App) {
         form.open_file(path, cx);
         form
     });
-    super::dialogs::open(form.into(), WIDTH, cx);
+    dialog::open(form.into(), WIDTH, cx);
 }
