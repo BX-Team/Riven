@@ -4,8 +4,30 @@ use gpui::{
 };
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{IconName, h_flex, v_flex};
+use riven_format::Kind;
+use riven_launch::LaunchError;
 use riven_play::PlayError;
+use riven_resolve::ResolveError;
 use rust_i18n::t;
+
+/// What went wrong adding content, in the player's language; anything unforeseen keeps its own text.
+pub fn content_error(e: &LaunchError) -> String {
+    match e {
+        LaunchError::Resolve(ResolveError::UnknownFileType(name)) => {
+            t!("add_content.unknown_file", name = name).into()
+        }
+        LaunchError::DataPack(name) => t!("add_content.datapack", name = name).into(),
+        LaunchError::WrongKind { name, kind } => {
+            let kind = match kind {
+                Kind::ResourcePack => t!("add_content.word_resourcepack"),
+                Kind::ShaderPack => t!("add_content.word_shader"),
+                _ => t!("add_content.word_mod"),
+            };
+            t!("add_content.wrong_kind", name = name, kind = kind).into()
+        }
+        _ => e.to_string(),
+    }
+}
 
 /// What went wrong with BX Team, in the player's language: the server's `code` picks `errors.<CODE>`,
 /// its `params` fill the placeholders, so a new server code needs only the two locale lines.

@@ -1,16 +1,11 @@
-use gpui::WeakEntity;
-use riven_build::author::{self, AddRequest, AuthorError};
-use riven_format::Kind;
 use riven_launch::LaunchError;
 use riven_launch::instances::Instances;
 use riven_launch::instances::own::Workbench;
 use riven_resolve::{Plan, ResolveError};
-use rust_i18n::t;
 use tokio::sync::mpsc;
 
-use super::{ALREADY, Job, Options, Outcome};
-use crate::gui::common::runtime;
-use crate::gui::dev::DevView;
+use super::{Job, Outcome, Queued, Replace};
+use crate::gui::widgets::problem;
 
 /// The project slug of a Modrinth project or version page.
 fn modrinth_slug(link: &str) -> Option<String> {
@@ -25,10 +20,49 @@ fn modrinth_slug(link: &str) -> Option<String> {
     }
 }
 
-/// Installs one Modrinth project with its dependencies.
-async fn install_project(store: &Instances, id: &str, project: &str) -> Result<Plan, LaunchError> {
+/// Installs one queued item with what it requires; each opens the instance anew, as the last one changed it.
+async fn install_item(store: &Instances, id: &str, item: &Queued) -> Result<Plan, LaunchError> {
+    match (&item.replace, &item.version) {
+        (Some(Replace::Entry(entry)), None) => {
+            let bench = Workbench::open(store, id).await?;
+            let plan = bench.update(std::slice::from_ref(entry)).await?;
+            bench.apply(&plan).await?;
+            return Ok(plan);
+        }
+        (Some(Replace::Entry(entry)), Some(_)) => {
+            let bench = Workbench::open(store, id).await?;
+            let plan = bench.remove(entry)?;
+            bench.apply(&plan).await?;
+        }
+        (Some(Replace::File(path)), _) => {
+            // Put back if the new version cannot be had: the player's file is the only copy.
+            let io = |source| LaunchError::Io {
+                path: path.clone(),
+                source,
+            };
+            let kept = std::fs::read(path).map_err(io)?;
+            std::fs::remove_file(path).map_err(io)?;
+            let added = add_item(store, id, item).await;
+            if added.is_err() {
+                let _ = std::fs::write(path, kept);
+            }
+            return added;
+        }
+        (None, _) => {}
+    }
+    add_item(store, id, item).await
+}
+
+async fn add_item(store: &Instances, id: &str, item: &Queued) -> Result<Plan, LaunchError> {
     let bench = Workbench::open(store, id).await?;
-    let plan = bench.add(project).await?;
+    let plan = match (&item.project, &item.link) {
+        (Some(project), _) => bench.add_version(project, item.version.as_deref()).await?,
+        (None, Some(link)) => match modrinth_slug(link) {
+            Some(slug) => bench.add(&slug).await?,
+            None => bench.add_url(link, item.kind).await?,
+        },
+        (None, None) => return Ok(Plan::default()),
+    };
     bench.apply(&plan).await?;
     Ok(plan)
 }
@@ -36,78 +70,53 @@ async fn install_project(store: &Instances, id: &str, project: &str) -> Result<P
 pub(super) async fn install(
     store: Instances,
     id: String,
-    kind: Kind,
     job: Job,
     progress: mpsc::UnboundedSender<(usize, usize, String)>,
 ) -> Result<Outcome, LaunchError> {
     let mut outcome = Outcome::default();
     match job {
-        Job::Projects(projects) => {
-            let total = projects.len();
-            for (done, (project, title)) in projects.into_iter().enumerate() {
-                let _ = progress.send((done, total, title.clone()));
-                match install_project(&store, &id, &project).await {
-                    Ok(plan) => outcome.plans.push(plan),
+        Job::Queue(items) => {
+            let total = items.len();
+            for (done, item) in items.into_iter().enumerate() {
+                let _ = progress.send((done, total, item.title.clone()));
+                match install_item(&store, &id, &item).await {
+                    Ok(plan) => {
+                        outcome.plans.push(plan);
+                        outcome.done.push(item.key);
+                    }
                     Err(LaunchError::Resolve(ResolveError::AlreadyPresent { .. })) => {
-                        outcome.already.push(project)
+                        outcome.already.extend(item.project.clone());
+                        outcome.done.push(item.key);
                     }
                     Err(e) if total == 1 => return Err(e),
-                    Err(e) => outcome.failed.push((title, e.to_string())),
+                    Err(e) => outcome
+                        .failed
+                        .push((item.title, problem::content_error(&e))),
                 }
             }
         }
-        Job::Link(link) => {
-            let bench = Workbench::open(&store, &id).await?;
-            let plan = match modrinth_slug(&link) {
-                Some(slug) => bench.add(&slug).await?,
-                None => bench.add_url(&link, kind).await?,
-            };
-            bench.apply(&plan).await?;
-            outcome.plans.push(plan);
-        }
         Job::Files(paths) => {
-            for path in paths {
-                let bench = Workbench::open(&store, &id).await?;
-                let plan = bench.add_file(&path, kind).await?;
-                bench.apply(&plan).await?;
-                outcome.plans.push(plan);
+            let total = paths.len();
+            for (done, path) in paths.into_iter().enumerate() {
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                let _ = progress.send((done, total, name.clone()));
+                let added = async {
+                    let bench = Workbench::open(&store, &id).await?;
+                    let plan = bench.add_file(&path, None).await?;
+                    bench.apply(&plan).await?;
+                    Ok::<_, LaunchError>(plan)
+                }
+                .await;
+                match added {
+                    Ok(plan) => outcome.plans.push(plan),
+                    Err(e) if total == 1 => return Err(e),
+                    Err(e) => outcome.failed.push((name, problem::content_error(&e))),
+                }
             }
         }
     }
     Ok(outcome)
-}
-
-/// The request `riven add` would make for `query` with the dialog's options.
-fn request(query: String, options: &Options) -> AddRequest {
-    AddRequest {
-        query,
-        source: None,
-        asset: None,
-        side: options.side,
-        group: options.group.clone(),
-        pin: false,
-        prerelease: options.betas,
-    }
-}
-
-/// What the project would add for `query`, planned against its current `riven.json`.
-pub(super) async fn plan_for_project(
-    view: &WeakEntity<DevView>,
-    query: String,
-    options: &Options,
-    cx: &mut gpui::AsyncApp,
-) -> Result<Plan, String> {
-    let ws = view
-        .read_with(cx, |view, _| view.workspace())
-        .ok()
-        .flatten()
-        .ok_or_else(|| t!("dev.no_project").to_string())?;
-    let request = request(query, options);
-    runtime::spawn(async move { author::plan_add(&ws, &request).await })
-        .await
-        .map_err(|_| t!("launch.cancelled").to_string())?
-        .map_err(|e| match e {
-            AuthorError::Resolve(ResolveError::AlreadyPresent { .. }) => ALREADY.to_owned(),
-            e => e.to_string(),
-        })
 }

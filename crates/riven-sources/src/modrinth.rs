@@ -97,27 +97,43 @@ impl Modrinth {
         Ok(pages.into_iter().flatten().collect())
     }
 
-    /// Modpacks matching `query`, for `minecraft` when given, most relevant first.
-    pub async fn search_modpacks(
-        &self,
-        query: &str,
-        minecraft: Option<&str>,
-        limit: u32,
-    ) -> Result<Vec<Hit>> {
-        let mut facets = vec![vec!["project_type:modpack".to_owned()]];
-        if let Some(mc) = minecraft {
+    /// The first `limit` projects matching `query` and `filter` in the filter's order, and how many match.
+    pub async fn find(&self, query: &str, filter: &Filter, limit: u32) -> Result<(Vec<Hit>, u64)> {
+        let response: ApiSearch = self.get(&self.find_url(query, filter, limit)).await?;
+        let total = response.total_hits;
+        Ok((response.hits.into_iter().map(Hit::from).collect(), total))
+    }
+
+    pub(crate) fn find_url(&self, query: &str, filter: &Filter, limit: u32) -> String {
+        let mut facets = Vec::new();
+        if let Some(mc) = &filter.minecraft {
             facets.push(vec![format!("versions:{mc}")]);
         }
-        let url = self.url(
+        facets.push(vec![format!("project_type:{}", project_type(filter.kind))]);
+        if let Some(loaders) = loader_names(filter.kind, filter.loader) {
+            facets.push(loaders.iter().map(|l| format!("categories:{l}")).collect());
+        }
+        // Facets inside one list are alternatives; separate lists must all match, as on the site.
+        facets.extend(
+            filter
+                .categories
+                .iter()
+                .map(|c| vec![format!("categories:{c}")]),
+        );
+        self.url(
             "search",
             &[
                 ("query", query.to_owned()),
                 ("limit", limit.to_string()),
+                ("index", filter.sort.index().to_owned()),
                 ("facets", json(&facets)),
             ],
-        );
-        let response: ApiSearch = self.get(&url).await?;
-        Ok(response.hits.into_iter().map(Hit::from).collect())
+        )
+    }
+
+    /// Every category Modrinth sorts projects into, for all project types.
+    pub async fn categories(&self) -> Result<Vec<Category>> {
+        self.get(&self.url("tag/category", &[])).await
     }
 
     /// Every version of a project, newest first.
@@ -151,21 +167,7 @@ impl Modrinth {
     }
 
     pub(crate) fn search_url(&self, query: &str, target: &Target, limit: u32) -> String {
-        let mut facets = vec![vec![format!("versions:{}", target.minecraft)]];
-        if let Some(kind) = project_type(target.kind) {
-            facets.push(vec![format!("project_type:{kind}")]);
-        }
-        if let Some(loaders) = loaders(target) {
-            facets.push(loaders.iter().map(|l| format!("categories:{l}")).collect());
-        }
-        self.url(
-            "search",
-            &[
-                ("query", query.to_owned()),
-                ("limit", limit.to_string()),
-                ("facets", json(&facets)),
-            ],
-        )
+        self.find_url(query, &Filter::for_target(target), limit)
     }
 
     pub(crate) fn versions_url(&self, project: &str, target: &Target) -> String {
@@ -184,29 +186,95 @@ fn json<T: serde::Serialize + ?Sized>(value: &T) -> String {
     serde_json::to_string(value).expect("plain values serialize")
 }
 
-fn project_type(kind: Kind) -> Option<&'static str> {
+/// Modrinth's project type for a content kind; none is a modpack.
+pub fn project_type(kind: Option<Kind>) -> &'static str {
     match kind {
-        Kind::Mod => Some("mod"),
-        Kind::ResourcePack => Some("resourcepack"),
-        Kind::ShaderPack => Some("shader"),
-        Kind::DataPack => Some("datapack"),
-        Kind::File => None,
+        None => "modpack",
+        Some(Kind::Mod | Kind::File) => "mod",
+        Some(Kind::ResourcePack) => "resourcepack",
+        Some(Kind::ShaderPack) => "shader",
+        Some(Kind::DataPack) => "datapack",
     }
 }
 
-/// Modrinth loader names for `target`; `None` means "don't filter by loader".
-fn loaders(target: &Target) -> Option<Vec<&'static str>> {
-    match target.kind {
-        Kind::Mod => Some(match target.loader {
-            LoaderKind::Fabric => vec!["fabric"],
+/// Modrinth loader names for `kind` on `loader`; `None` means "don't filter by loader".
+fn loader_names(kind: Option<Kind>, loader: Option<LoaderKind>) -> Option<Vec<&'static str>> {
+    match (kind, loader) {
+        (Some(Kind::DataPack), _) => Some(vec!["datapack"]),
+        (Some(Kind::Mod) | None, Some(loader)) => Some(match loader {
             // Quilt loads Fabric mods.
-            LoaderKind::Quilt => vec!["quilt", "fabric"],
-            LoaderKind::Forge => vec!["forge"],
-            LoaderKind::NeoForge => vec!["neoforge"],
+            LoaderKind::Quilt if kind.is_some() => vec!["quilt", "fabric"],
+            loader => vec![crate::loader_name(loader)],
         }),
-        Kind::DataPack => Some(vec!["datapack"]),
-        Kind::ResourcePack | Kind::ShaderPack | Kind::File => None,
+        _ => None,
     }
+}
+
+fn loaders(target: &Target) -> Option<Vec<&'static str>> {
+    loader_names(Some(target.kind), Some(target.loader))
+}
+
+/// What search results are ordered by.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Sort {
+    #[default]
+    Relevance,
+    Downloads,
+    Follows,
+    Newest,
+    Updated,
+}
+
+impl Sort {
+    pub const ALL: [Sort; 5] = [
+        Sort::Relevance,
+        Sort::Downloads,
+        Sort::Follows,
+        Sort::Newest,
+        Sort::Updated,
+    ];
+
+    fn index(self) -> &'static str {
+        match self {
+            Sort::Relevance => "relevance",
+            Sort::Downloads => "downloads",
+            Sort::Follows => "follows",
+            Sort::Newest => "newest",
+            Sort::Updated => "updated",
+        }
+    }
+}
+
+/// What a search narrows to beyond its text.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Filter {
+    /// The content kind; none looks for modpacks.
+    pub kind: Option<Kind>,
+    pub minecraft: Option<String>,
+    pub loader: Option<LoaderKind>,
+    /// Category names, every one of which a project must have.
+    pub categories: Vec<String>,
+    pub sort: Sort,
+}
+
+impl Filter {
+    /// Content of the target's kind that runs on its game version and loader.
+    pub fn for_target(target: &Target) -> Self {
+        Self {
+            kind: Some(target.kind),
+            minecraft: Some(target.minecraft.clone()),
+            loader: Some(target.loader),
+            ..Self::default()
+        }
+    }
+}
+
+/// A category projects are sorted into, under a header such as `categories` or `resolutions`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Category {
+    pub name: String,
+    pub project_type: String,
+    pub header: String,
 }
 
 impl Source for Modrinth {
@@ -277,6 +345,8 @@ impl Source for Modrinth {
 #[derive(Deserialize)]
 struct ApiSearch {
     hits: Vec<ApiHit>,
+    #[serde(default)]
+    total_hits: u64,
 }
 
 #[derive(Deserialize)]
@@ -305,8 +375,15 @@ impl From<ApiHit> for Hit {
             game_versions: hit.versions,
             loaders: hit
                 .categories
-                .into_iter()
+                .iter()
                 .filter(|c| LOADER_CATEGORIES.contains(&c.as_str()))
+                .cloned()
+                .collect(),
+            categories: hit
+                .categories
+                .iter()
+                .filter(|c| !LOADER_CATEGORIES.contains(&c.as_str()))
+                .cloned()
                 .collect(),
             id: hit.project_id,
             slug: hit.slug,
@@ -590,6 +667,21 @@ mod tests {
         let url = Url::parse(&modrinth.search_url("bsl", &shaders, 5)).unwrap();
         let facets = url.query_pairs().find(|(k, _)| k == "facets").unwrap().1;
         assert_eq!(facets, r#"[["versions:1.21.1"],["project_type:shader"]]"#);
+
+        let packs = Filter {
+            minecraft: Some("1.20.1".into()),
+            loader: Some(LoaderKind::Quilt),
+            categories: vec!["adventure".into(), "technology".into()],
+            sort: Sort::Downloads,
+            ..Filter::default()
+        };
+        let url = Url::parse(&modrinth.find_url("", &packs, 20)).unwrap();
+        let query: std::collections::HashMap<_, _> = url.query_pairs().collect();
+        assert_eq!(
+            query["facets"],
+            r#"[["versions:1.20.1"],["project_type:modpack"],["categories:quilt"],["categories:adventure"],["categories:technology"]]"#
+        );
+        assert_eq!(query["index"], "downloads");
     }
 
     #[tokio::test]

@@ -89,6 +89,42 @@ pub struct Foreign {
     skip: &'static [&'static str],
 }
 
+/// What of a foreign instance comes along besides its mods and configs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Carry {
+    pub worlds: bool,
+    pub options: bool,
+    pub servers: bool,
+    pub screenshots: bool,
+}
+
+impl Default for Carry {
+    fn default() -> Self {
+        Self {
+            worlds: true,
+            options: true,
+            servers: true,
+            screenshots: true,
+        }
+    }
+}
+
+impl Carry {
+    /// Top-level names of the game folder left behind.
+    fn left(self) -> Vec<&'static str> {
+        [
+            (self.worlds, &["saves"][..]),
+            (self.options, &["options.txt"][..]),
+            (self.servers, &["servers.dat", "servers.dat_old"][..]),
+            (self.screenshots, &["screenshots"][..]),
+        ]
+        .into_iter()
+        .filter(|(carried, _)| !carried)
+        .flat_map(|(_, names)| names.iter().copied())
+        .collect()
+    }
+}
+
 fn unreadable(path: &Path, why: impl std::fmt::Display) -> LaunchError {
     LaunchError::Foreign(format!("{}: {why}", path.display()))
 }
@@ -418,9 +454,11 @@ pub fn import(
     store: &Instances,
     foreign: &Foreign,
     name: &str,
+    carry: Carry,
     mut progress: impl FnMut(usize, usize),
 ) -> Result<String, LaunchError> {
-    let list = files(&foreign.game_dir, foreign.skip)?;
+    let skip: Vec<&str> = foreign.skip.iter().copied().chain(carry.left()).collect();
+    let list = files(&foreign.game_dir, &skip)?;
     let id = store.create(name, &foreign.minecraft, foreign.loader.clone())?;
     let game = store.game_dir(&id);
     let copied = (|| {
@@ -486,6 +524,7 @@ mod tests {
                 {"uid":"net.minecraftforge","version":"47.3.0"}]}"#,
         );
         write(&dir.join("minecraft/mods/a.jar"), "x");
+        write(&dir.join("minecraft/saves/World/level.dat"), "x");
         write(&root.join("icons/custom.png"), "png");
         assert_eq!(identify(&root), Some(Launcher::Prism));
         let found = scan(Launcher::Prism, &root).unwrap();
@@ -495,8 +534,13 @@ mod tests {
         assert_eq!(found[0].icon, Some(root.join("icons/custom.png")));
 
         let store = Instances::new(root.join("riven"));
-        let id = import(&store, &found[0], "Copy", |_, _| {}).unwrap();
+        let carry = Carry {
+            worlds: false,
+            ..Carry::default()
+        };
+        let id = import(&store, &found[0], "Copy", carry, |_, _| {}).unwrap();
         assert!(store.game_dir(&id).join("mods/a.jar").is_file());
+        assert!(!store.game_dir(&id).join("saves").exists());
         assert_eq!(store.load(&id).unwrap().loader, found[0].loader);
         let _ = std::fs::remove_dir_all(root);
     }

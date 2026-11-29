@@ -166,10 +166,13 @@ mod tests {
             missing.is_empty(),
             "keys missing from the locales: {missing:?}"
         );
-        // `errors.*` are looked up by the code a BX Team answer carries, never by a literal.
+        // Looked up by a name from elsewhere, never by a literal: a BX Team answer's code, a Modrinth category.
+        let dynamic = ["errors.", "categories.", "category_headers."];
         let unused: Vec<_> = en
             .iter()
-            .filter(|k| !k.starts_with("errors.") && !src.contains(&format!("\"{k}\"")))
+            .filter(|k| {
+                !dynamic.iter().any(|p| k.starts_with(p)) && !src.contains(&format!("\"{k}\""))
+            })
             .collect();
         assert!(unused.is_empty(), "keys no code uses: {unused:?}");
     }

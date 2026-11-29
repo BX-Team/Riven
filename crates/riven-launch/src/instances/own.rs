@@ -338,7 +338,20 @@ impl Workbench {
 
     /// Plans a Modrinth project with everything it requires that the instance lacks.
     pub async fn add(&self, project: &str) -> Result<Plan, LaunchError> {
-        self.allowed(self.planner().add(project, &AddOptions::default()).await?)
+        self.add_version(project, None).await
+    }
+
+    /// Plans a Modrinth project at `version` (an id or number), or the best one when none.
+    pub async fn add_version(
+        &self,
+        project: &str,
+        version: Option<&str>,
+    ) -> Result<Plan, LaunchError> {
+        let options = AddOptions {
+            version: version.map(str::to_owned),
+            ..AddOptions::default()
+        };
+        self.allowed(self.planner().add(project, &options).await?)
     }
 
     /// Plans a file of `kind` behind a direct link.
@@ -372,12 +385,12 @@ impl Workbench {
         let source = Source::Url {
             url: url.to_owned(),
         };
-        self.add_direct(source, &name, &file, Some(url.to_owned()), kind)
+        self.add_direct(source, &name, &file, Some(url.to_owned()), Some(kind))
             .await
     }
 
-    /// Plans a file of `kind` from the player's disk; its bytes are kept in the store.
-    pub async fn add_file(&self, path: &Path, kind: Kind) -> Result<Plan, LaunchError> {
+    /// Plans a file from the player's disk, of `kind` or whatever it turns out to be; its bytes are kept in the store.
+    pub async fn add_file(&self, path: &Path, kind: Option<Kind>) -> Result<Plan, LaunchError> {
         let bytes = tokio::fs::read(path).await.map_err(io(path))?;
         let name = path
             .file_name()
@@ -396,10 +409,15 @@ impl Workbench {
         name: &str,
         file: &Downloaded,
         url: Option<String>,
-        kind: Kind,
+        kind: Option<Kind>,
     ) -> Result<Plan, LaunchError> {
         let mut entry = riven_resolve::direct_entry(&self.project, source, name, file, url)?;
-        if entry.kind != kind {
+        if entry.kind == Kind::DataPack {
+            return Err(LaunchError::DataPack(name.to_owned()));
+        }
+        if let Some(kind) = kind
+            && entry.kind != kind
+        {
             return Err(LaunchError::WrongKind {
                 name: name.to_owned(),
                 kind,
@@ -426,6 +444,20 @@ impl Workbench {
             return Ok(Plan::default());
         }
         Ok(self.planner().update(&ids).await?)
+    }
+
+    /// Plans the newest fitting versions of some of the player's entries.
+    pub async fn update(&self, ids: &[String]) -> Result<Plan, LaunchError> {
+        if self.mods_locked
+            && self
+                .own
+                .content
+                .iter()
+                .any(|e| e.kind == Kind::Mod && ids.contains(&e.id))
+        {
+            return Err(LaunchError::Locked);
+        }
+        Ok(self.planner().update(ids).await?)
     }
 
     /// Plans removing one of the player's mods and the dependencies nothing else needs.

@@ -13,10 +13,9 @@ editor:
 pick:
   all_files: Все файлы
   images: Изображения
-  mods: Моды (.jar)
-  archives: Архивы (.zip)
   packs: Паки
   mrpacks: Паки Modrinth
+  content: "Моды и паки (.jar, .zip)"
 sidebar:
   instances: Инстансы
   new_instance: Новый инстанс
@@ -480,29 +479,22 @@ settings:
 new_instance:
   drop: Отпустите, чтобы установить пак
   title: Новый инстанс
-  description: "Пустая установка игры; моды добавляются потом во вкладке «Моды» или из пака."
   name: Название
-  name_hint: Если пусто — по версии
-  minecraft: Minecraft
-  loader: Загрузчик модов
+  loader: "Загрузчик"
   loading: Загрузка версий…
   create: Создать
   pick_version: Выберите версию Minecraft
   find_version: Найти версию
   creating: Создаю…
-  empty: Свой
-  from_pack: Ссылка или файл
-  link: Ссылка на пак
-  link_hint: "https://… или gh:владелец/репо"
+  link_hint: "Ссылка на пак: https://… или gh:владелец/репо"
   check: Проверить
   checking: Проверка…
   install: Установить
   files: "файлов: %{n}"
   no_data_dir: Не найден каталог данных
-  subtitle: Сборка с Modrinth, своя настройка, пак по ссылке или из файла либо инстанс из другого лаунчера.
+  subtitle: "Откуда взять сборку"
   search_packs: Поиск сборок на Modrinth
   pick_pack: Выберите сборку слева, чтобы увидеть описание
-  version: Версия
   loading_versions: Загрузка версий…
   no_versions: У этой сборки нет версий для установки
   no_file: У этой версии нет файла для скачивания
@@ -513,30 +505,84 @@ new_instance:
   stage_writing: Упаковываем файлы…
   importing: Импорт инстанса…
   bad_file: Выберите пак .riven, .mrpack или экспорт Prism (.zip)
-  pick_file: Выбрать файл…
-  or: или
-  drop_here: Перетащите файл пака сюда
-  recommended: рекомендуемая
+  not_prism: "«%{name}» — не экспорт Prism или MultiMC: выберите пак .riven, .mrpack или инстанс, экспортированный из Prism или MultiMC"
+  pick_file: "Файл…"
   no_builds: "Нет сборок %{loader} для этой версии"
-  result: Что получится
   latest: последняя
-  import_empty: Пак появится здесь после проверки
-  loader_version: Версия загрузчика
   pick_icon: Выбрать изображение…
-  clear_icon: Убрать иконку
+  clear_icon: "Убрать"
   bad_icon: Этот файл не изображение
-  from_launchers: Другие лаунчеры
-  launchers_found: Инстансы других лаунчеров
+  from_launchers: "Из других лаунчеров"
   rescan: Поискать снова
-  add_launcher: Папка лаунчера…
+  add_launcher: "Указать папку…"
   pick_launcher: Выберите папку лаунчера
   not_launcher: Это не папка Prism Launcher, MultiMC, CurseForge или Modrinth App
   scanning: Ищем другие лаунчеры…
   no_foreign: Инстансы не найдены. Если лаунчер хранит данные в другом месте, укажите его папку.
-  pick_foreign: Выберите инстанс слева, чтобы скопировать его
-  foreign_copy: "Моды, настройки и миры копируются в новый инстанс; оригинал остаётся в %{launcher}."
-  copy: Импортировать
-  copying: "Копируем файлы: %{done} из %{total}"
+  copying: "%{name}: копируем файлы %{done} из %{total}"
+  catalog: "Каталог"
+  catalog_nav: "Сборки с Modrinth"
+  catalog_about: "Готовые сборки — выберите и установите в один клик"
+  scratch: "С нуля"
+  scratch_nav: "Версия и загрузчик"
+  scratch_about: "Пустой инстанс: версия игры и загрузчик"
+  import: "Импорт"
+  import_nav: "Ссылка, файл, лаунчер"
+  import_about: "Пак по ссылке, файл или инстанс из другого лаунчера"
+  drop_anywhere: "Перетащите пак в любое место окна — сразу откроется импорт"
+  nothing_picked: "Ничего не выбрано"
+  no_packs: "Под эти фильтры сборок нет"
+  packs_found: "Найдено сборок: %{n}"
+  pack_version: "Версия пака"
+  pack_loaders: "Загрузчик — пак поддерживает несколько"
+  beta_pack: "Это бета-версия пака. Стабильные версии — в списке выше."
+  downloads: "Скачиваний"
+  hint_vanilla: "Чистая игра без модов"
+  hint_fabric: "Лёгкий, моды быстро обновляются"
+  hint_neoforge: "Крупные сборки, 1.20.1+"
+  hint_forge: "Классика и старые версии"
+  hint_quilt: "Форк Fabric, ставит его моды"
+  loader_build: "Версия %{loader}"
+  loader_build_any: "Версия загрузчика"
+  no_loader_needed: "Не нужен"
+  recommended_build: "%{version} — рекомендуемая"
+  minecraft_version: "Версия Minecraft"
+  no_loader: "нет %{loader}"
+  bad_combo: "%{loader} не поддерживает Minecraft %{minecraft} — выберите другую версию или загрузчик."
+  icon_hint: "Клик по иконке — выбрать картинку"
+  kits: "Сразу добавить моды"
+  kit_optimization: "Оптимизация"
+  kit_shaders: "Шейдеры"
+  kit_mod_list: "Список модов в игре"
+  kit_recipes: "Рецепты предметов"
+  kit_minimap: "Миникарта"
+  kit_unavailable: "нет для %{loader}"
+  kits_about: "Поставим последние совместимые версии с Modrinth. Убрать можно во вкладке «Моды»."
+  kits_n: "наборов модов: %{n}"
+  kits_failed: "Не удалось добавить: %{names}"
+  adding: "Добавляю %{name}…"
+  vanilla_about: "Чистая игра без модов. Ресурспаки можно добавить и без загрузчика."
+  link_empty: "Вставьте ссылку или выберите файл"
+  understands: "Понимает:"
+  clear_pack: "Убрать"
+  install_pack: "Установить пак"
+  import_button: "Импортировать"
+  import_n: "Импортировать %{n}"
+  summary_pack: "Пак будет скачан и установлен как новый инстанс"
+  summary_nothing: "Выберите инстансы или вставьте ссылку"
+  summary_picked: "Выбрано: %{n} из %{total}"
+  already_here: "уже есть в Riven"
+  already_copy: "%{names} уже есть в Riven — создастся отдельная копия."
+  name_in_riven: "Название в Riven"
+  carry: "Что перенести"
+  carry_mods: "Моды и конфиги"
+  carry_always: "всегда"
+  carry_worlds: "Миры"
+  carry_options: "Настройки игры"
+  carry_servers: "Список серверов"
+  carry_screenshots: "Скриншоты"
+  carry_about: "Всё копируется в новый инстанс. Оригиналы остаются в %{launcher}."
+  carry_about_any: "Всё копируется в новые инстансы. Оригиналы остаются на месте."
 instance_settings:
   icon_change: Сменить иконку
   java: Java
@@ -760,34 +806,16 @@ java:
   own_path_hint: "Своя Java: путь к java или папке JDK"
   scanning_short: "Ищу…"
 add_mods:
-  title: Добавить моды
-  description: "Minecraft %{minecraft} · %{loader}; зависимости установятся сами"
-  search: Поиск на Modrinth
   searching: Ищу…
-  nothing: Ничего не найдено
-  install: Установить
-  installing: Устанавливаю…
   installed: Установлен
   already: Уже установлен
   added: "Установлено: %{names}"
   added_with_deps: "Установлено: %{names} и зависимостей: %{n}"
-  by_link: По ссылке
-  from_file: Из файла
-  link: Ссылка
-  link_hint: https://…/mod.jar
-  link_about: Прямая ссылка на jar мода или страница мода на Modrinth.
-  file_about: Jar-файлы с диска копируются в инстанс; обновлять их лаунчер не сможет.
-  pick: Выбрать файлы…
   done: Готово
   side_required: нужен
   side_optional: по желанию
   side_unsupported: не нужен
-  failed: Ничего не установлено
-  pick_one: Выберите мод слева, чтобы посмотреть, что это
   updated: "обновлён %{when}"
-  by: "автор: %{author}"
-  select: Отметить
-  selected: Отмечен
   open_page: Открыть на Modrinth
   link_source: Исходный код
   link_issues: Баг-трекер
@@ -797,26 +825,58 @@ add_mods:
   license: Лицензия
   page_failed: Не удалось загрузить описание
   loading_page: Загружаю описание…
-  picked: "Отмечено: %{n}"
-  clear: Снять отметки
   progress: "Устанавливаю %{done} из %{total}: %{name}"
-  install_n: "Установить отмеченные (%{n})"
 add_content:
-  description: "Minecraft %{minecraft}"
-  resourcepack:
-    title: Добавить ресурспаки
-    search: Поиск ресурспаков на Modrinth
-    link_hint: https://…/pack.zip
-    link_about: Прямая ссылка на zip ресурспака или его страница на Modrinth.
-    file_about: Zip-файлы с диска копируются в инстанс; обновлять их лаунчер не сможет.
-    pick_one: Выберите ресурспак слева, чтобы увидеть описание
-  shader:
-    title: Добавить шейдеры
-    search: Поиск шейдеров на Modrinth
-    link_hint: https://…/shaders.zip
-    link_about: Прямая ссылка на zip шейдерпака или его страница на Modrinth.
-    file_about: Zip-файлы с диска копируются в инстанс; обновлять их лаунчер не сможет.
-    pick_one: Выберите шейдер слева, чтобы увидеть описание
+  title: "Добавить в «%{name}»"
+  search_mods: "Поиск модов или ссылка"
+  search_resourcepacks: "Поиск ресурспаков на Modrinth или ссылка на zip"
+  search_shaders: "Поиск шейдеров или ссылка"
+  only_for: "Только для %{minecraft}"
+  nothing: "Ничего не нашлось. Попробуйте другой запрос или снимите фильтр."
+  pick_one: "Выберите проект слева, чтобы увидеть описание"
+  add: "Добавить"
+  in_queue: "В очереди"
+  incompatible: "Несовместим"
+  update: "Обновить"
+  update_to: "Обновить до %{version}"
+  to_queue: "Добавить в очередь"
+  queued_remove: "В очереди — убрать"
+  installed_open: "Установлен · открыть в «%{tab}»"
+  incompatible_with: "Несовместим с %{target}"
+  version_for: "Версия · показаны совместимые с %{minecraft}"
+  best_version: "Последняя для %{minecraft} (рекомендуется)"
+  no_versions: "Нет версий для %{minecraft}"
+  needs: "Нужно для работы"
+  needs_about: "Riven добавит их сам вместе с этим проектом."
+  need_installed: "установлен"
+  need_queued: "будет добавлен"
+  need_auto: "добавится автоматически"
+  needs_short: "+ %{n} зав."
+  needs_tip: "Требует: %{names}"
+  word_mod: "мод"
+  word_resourcepack: "ресурспак"
+  word_shader: "шейдер"
+  unknown_file: "«%{name}» — не мод, не ресурспак и не шейдер: добавьте .jar мода или .zip ресурспака либо шейдера"
+  wrong_kind: "«%{name}» — не %{kind}"
+  datapack: "«%{name}» — датапак: датапаки кладут в папку datapacks мира, а не в инстанс"
+  is_link: "Это ссылка, а не поиск"
+  link_modrinth: "Страница Modrinth — найдём проект и версию для %{minecraft}"
+  link_file: "Прямая ссылка на файл — скачаем как %{kind}"
+  link_about: "Ссылки Modrinth обновляются вместе с остальным контентом. Прямой файл скачивается как есть — обновлять его лаунчер не сможет."
+  queue: "Очередь · %{n}"
+  queue_deps: "+%{n}"
+  queue_with: "Вместе с ними: %{names}"
+  clear_queue: "Очистить очередь"
+  remove: "Убрать"
+  pinned: "своя версия"
+  by_link: "по ссылке"
+  install_n: "Установить %{n}"
+  from_file: "Из файла…"
+  drop_hint: "или перетащите .zip / .jar прямо в это окно"
+  drop_title: "Отпустите файлы, чтобы добавить"
+  drop_about: "Тип определим по содержимому: .jar уйдёт в моды, zip с pack.mcmeta — в ресурспаки, шейдеры — в шейдеры."
+  drop_note: "Файлы с диска копируются в инстанс, обновлять их лаунчер не сможет."
+  pick_files: "Выбрать файлы…"
   dev:
     link_hint: Страница Modrinth, репозиторий или релиз GitHub, или прямая ссылка
     link_about: "Страница Modrinth, репозиторий или релиз GitHub (можно gh:владелец/репо) или прямая ссылка на jar или zip. Источник Riven определит по ссылке."
@@ -1235,3 +1295,77 @@ discord:
   via_riven: "Играет через Riven"
   server: "Сервер %{address}"
   world: "Одиночный мир"
+filters:
+  categories: "Категории"
+  categories_n: "Категории · %{n}"
+  reset: "Сбросить"
+  any_version: "Любая версия"
+  any_loader: "Любой загрузчик"
+  sort_relevance: "Подходящие"
+  sort_downloads: "Популярные"
+  sort_follows: "По фоловерам"
+  sort_newest: "Новые"
+  sort_updated: "Обновлённые"
+categories:
+  adventure: "Приключения"
+  atmosphere: "Атмосфера"
+  audio: "Звуки"
+  blocks: "Блоки"
+  bloom: "Свечение"
+  cartoon: "Мультяшные"
+  challenging: "Хардкор"
+  colored_lighting: "Цветное освещение"
+  combat: "Бой"
+  core_shaders: "Core-шейдеры"
+  cursed: "Проклятое"
+  decoration: "Декор"
+  economy: "Экономика"
+  entities: "Сущности"
+  environment: "Окружение"
+  equipment: "Снаряжение"
+  fantasy: "Фэнтези"
+  foliage: "Листва"
+  fonts: "Шрифты"
+  food: "Еда"
+  game_mechanics: "Механики игры"
+  gui: "Интерфейс"
+  high: "Высокая"
+  items: "Предметы"
+  kitchen_sink: "Всё подряд"
+  library: "Библиотеки"
+  lightweight: "Лёгкие"
+  locale: "Переводы"
+  low: "Низкая"
+  magic: "Магия"
+  management: "Управление"
+  medium: "Средняя"
+  minigame: "Мини-игры"
+  mobs: "Мобы"
+  modded: "Для модов"
+  models: "Модели"
+  multiplayer: "Мультиплеер"
+  optimization: "Оптимизация"
+  path_tracing: "Трассировка путей"
+  pbr: "PBR"
+  potato: "Для слабых ПК"
+  quests: "Квесты"
+  realistic: "Реалистичные"
+  reflections: "Отражения"
+  screenshot: "Для скриншотов"
+  semi_realistic: "Полуреалистичные"
+  shadows: "Тени"
+  simplistic: "Минимализм"
+  social: "Общение"
+  storage: "Хранение"
+  technology: "Техника"
+  themed: "Тематические"
+  transportation: "Транспорт"
+  tweaks: "Твики"
+  utility: "Утилиты"
+  vanilla_like: "Ванилла+"
+  worldgen: "Генерация мира"
+category_headers:
+  categories: "Категории"
+  features: "Возможности"
+  resolutions: "Разрешение"
+  performance_impact: "Нагрузка"

@@ -1,24 +1,24 @@
-mod custom;
-mod foreign;
+mod catalog;
 mod import;
-mod modrinth;
+mod scratch;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
 use crate::gui::widgets::markdown::Described;
 use crate::gui::widgets::modrinth::client;
+use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
+    AnyElement, App, AppContext as _, Context, Entity, ExternalPaths, FontWeight,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
     Subscription, UniformListScrollHandle, Window, div, px, relative,
 };
 use gpui_base::input::{InputEvent, InputState};
 use riven_format::{LoaderKind, Release};
-use riven_launch::import::launchers::{Foreign, Launcher};
-use riven_sources::{Hit, Modrinth, Version};
+use riven_launch::import::launchers::{Carry, Foreign, Launcher};
+use riven_sources::{Category, Filter, Hit, Modrinth, Sort, Version};
 use riven_sync::update::Request;
 use rust_i18n::t;
 use tokio::sync::mpsc;
@@ -27,32 +27,72 @@ use super::mods;
 use crate::gui::common::meta::game_meta;
 use crate::gui::common::runtime;
 use crate::gui::common::state::{AppState, Route};
+use crate::gui::shell::app::nav_row;
 use crate::gui::widgets::dialog;
-use crate::gui::widgets::dialog::dialog_shell;
 use import::preview;
 use moonglass::theme::ActiveTheme as _;
-use moonglass::{Button, ButtonSize, IconName, Tabs, h_flex, icon, motion, v_flex};
+use moonglass::toast::{self, ToastKind};
+use moonglass::{Button, ButtonSize, IconName, TextField, h_flex, icon, motion, v_flex};
 
-const WIDTH: f32 = 1080.;
-const SIDE_WIDTH: f32 = 380.;
+const WIDTH: f32 = 1040.;
+const HEIGHT: f32 = 720.;
+const NAV_WIDTH: f32 = 228.;
+/// The side bar in a window too small for the full one.
+const NAV_NARROW: f32 = 196.;
 
 const LOADERS: [Option<LoaderKind>; 5] = [
     None,
-    Some(LoaderKind::NeoForge),
     Some(LoaderKind::Fabric),
-    Some(LoaderKind::Quilt),
+    Some(LoaderKind::NeoForge),
     Some(LoaderKind::Forge),
+    Some(LoaderKind::Quilt),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
-    Modrinth,
-    Custom,
+    Catalog,
+    Scratch,
     Import,
-    Launchers,
 }
 
-const MODES: [Mode; 4] = [Mode::Modrinth, Mode::Custom, Mode::Import, Mode::Launchers];
+const MODES: [Mode; 3] = [Mode::Catalog, Mode::Scratch, Mode::Import];
+
+impl Mode {
+    fn title(self) -> SharedString {
+        match self {
+            Mode::Catalog => t!("new_instance.catalog"),
+            Mode::Scratch => t!("new_instance.scratch"),
+            Mode::Import => t!("new_instance.import"),
+        }
+        .into()
+    }
+
+    fn nav_hint(self) -> SharedString {
+        match self {
+            Mode::Catalog => t!("new_instance.catalog_nav"),
+            Mode::Scratch => t!("new_instance.scratch_nav"),
+            Mode::Import => t!("new_instance.import_nav"),
+        }
+        .into()
+    }
+
+    fn subtitle(self) -> SharedString {
+        match self {
+            Mode::Catalog => t!("new_instance.catalog_about"),
+            Mode::Scratch => t!("new_instance.scratch_about"),
+            Mode::Import => t!("new_instance.import_about"),
+        }
+        .into()
+    }
+
+    fn icon(self) -> IconName {
+        match self {
+            Mode::Catalog => IconName::LayoutGrid,
+            Mode::Scratch => IconName::Plus,
+            Mode::Import => IconName::Download,
+        }
+    }
+}
 
 /// Something fetched for a project the first time it is shown.
 #[derive(Clone)]
@@ -73,54 +113,68 @@ struct Prepared {
     github: Option<riven_format::GitHubPack>,
 }
 
-/// "New instance": a Modrinth modpack, an empty game, a pack from a link or file, or another launcher's instance.
+/// "New instance": a Modrinth modpack, an empty game, or a pack or another launcher's instance to import.
 pub struct NewInstance {
     mode: Mode,
+
     query: Entity<InputState>,
+    filter: Filter,
+    categories: Vec<Category>,
     hits: Vec<Hit>,
+    total: u64,
     icons: HashMap<String, PathBuf>,
     searching: bool,
     search_serial: u64,
     focus: Option<Hit>,
     pages: HashMap<String, Fetched<Rc<Described>>>,
     versions: HashMap<String, Fetched<Rc<Vec<Version>>>>,
-    /// The picked version id of the focused modpack; none picks the newest.
+    /// The picked version id of the focused modpack; none picks the newest that fits.
     version: Option<SharedString>,
+    /// The loader picked for a modpack that has versions for several.
+    pack_loader: Option<String>,
     scroll: UniformListScrollHandle,
+    pack_name: Entity<InputState>,
+    game_search: Entity<InputState>,
 
     name: Entity<InputState>,
-    mc_search: Entity<InputState>,
-    mc_scroll: UniformListScrollHandle,
     releases: Vec<SharedString>,
     minecraft: Option<SharedString>,
     loader: usize,
+    /// The game versions each loader has builds for, once known.
+    loader_games: HashMap<LoaderKind, HashSet<String>>,
     loader_versions: Vec<SharedString>,
     loader_version: Option<SharedString>,
     /// The build the loader suggests for the picked game version.
     loader_recommended: Option<SharedString>,
     loader_loading: bool,
-    loader_scroll: UniformListScrollHandle,
     loader_serial: u64,
+    loader_search: Entity<InputState>,
+    /// Mod sets to add right after creating, by key.
+    kits: BTreeSet<&'static str>,
     /// A picked icon: a preview file and the PNG to store.
     icon: Option<(PathBuf, Vec<u8>)>,
 
     link: Entity<InputState>,
     prepared: Option<Prepared>,
     groups: BTreeMap<String, bool>,
-
     /// Instances of other launchers; none until they are first looked for.
     foreign: Option<Vec<Foreign>>,
     /// Launcher folders the player picked, looked through along with the usual places.
     foreign_roots: Vec<(Launcher, PathBuf)>,
-    foreign_pick: Option<usize>,
-    /// The new name; empty keeps the picked instance's, shown as the hint.
+    foreign_picked: BTreeSet<usize>,
+    /// The new name when one instance is picked; empty keeps its own, shown as the hint.
     foreign_name: Entity<InputState>,
+    carry: Carry,
+
+    /// The hints last shown in the name fields.
+    hints: (String, String),
+    /// The dialog's width, which the pages lay out in.
+    width: f32,
 
     /// What is running, shown with a spinner; actions wait for it.
     busy: Option<SharedString>,
     /// Stops what is running; closing the dialog stops it too.
     abort: Option<runtime::Abort>,
-    error: Option<SharedString>,
     _subs: Vec<Subscription>,
 }
 
@@ -180,14 +234,55 @@ async fn fetch_icon_png(url: Option<String>) -> Option<Vec<u8>> {
         .ok()?
 }
 
+/// A small muted heading over a block of a page.
+fn heading(text: SharedString, cx: &App) -> gpui::Div {
+    div()
+        .text_size(px(13.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(cx.theme().colors.text2)
+        .child(text)
+}
+
+/// A rounded block on the dialog's background.
+fn card(cx: &App) -> gpui::Div {
+    let c = cx.theme().colors;
+    v_flex()
+        .p(px(14.))
+        .rounded(px(12.))
+        .border_1()
+        .border_color(c.border)
+        .bg(c.bg)
+}
+
+/// Small tags naming what a field takes.
+fn chips<const N: usize>(names: [&'static str; N], cx: &App) -> gpui::Div {
+    let c = cx.theme().colors;
+    h_flex()
+        .flex_wrap()
+        .gap(px(6.))
+        .children(names.into_iter().map(|name| {
+            div()
+                .px(px(7.))
+                .py(px(2.))
+                .rounded(px(4.))
+                .bg(c.row)
+                .font_family(cx.theme().mono.clone())
+                .text_size(px(11.))
+                .text_color(c.text2)
+                .child(name)
+        }))
+}
+
 impl NewInstance {
     fn new(mode: Mode, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = |hint: SharedString, window: &mut Window, cx: &mut Context<Self>| {
             cx.new(|cx| InputState::new(window, cx).placeholder(hint.to_string()))
         };
         let query = input(t!("new_instance.search_packs").into(), window, cx);
-        let name = input(t!("new_instance.name_hint").into(), window, cx);
-        let mc_search = input(t!("new_instance.find_version").into(), window, cx);
+        let pack_name = input(SharedString::default(), window, cx);
+        let game_search = input(t!("new_instance.find_version").into(), window, cx);
+        let name = input(SharedString::default(), window, cx);
+        let loader_search = input(t!("new_instance.find_version").into(), window, cx);
         let link = input(t!("new_instance.link_hint").into(), window, cx);
         let foreign_name = input(SharedString::default(), window, cx);
         let subs = vec![
@@ -196,7 +291,7 @@ impl NewInstance {
                     this.search(cx);
                 }
             }),
-            cx.subscribe(&mc_search, |_, _, event: &InputEvent, cx| {
+            cx.subscribe(&name, |_, _, event: &InputEvent, cx| {
                 if let InputEvent::Change = event {
                     cx.notify();
                 }
@@ -204,7 +299,6 @@ impl NewInstance {
             cx.subscribe(&link, |this, _, event: &InputEvent, cx| match event {
                 InputEvent::Change => {
                     this.prepared = None;
-                    this.error = None;
                     cx.notify();
                 }
                 InputEvent::PressEnter { .. } => this.check_link(cx),
@@ -225,10 +319,31 @@ impl NewInstance {
             });
         })
         .detach();
+        cx.spawn(async move |this, cx| {
+            let all = runtime::spawn(async { modrinth().categories().await })
+                .await
+                .ok()
+                .and_then(Result::ok)
+                .unwrap_or_default();
+            let _ = this.update(cx, |this, cx| {
+                this.categories = all
+                    .into_iter()
+                    .filter(|c| c.project_type == riven_sources::modrinth::project_type(None))
+                    .collect();
+                cx.notify();
+            });
+        })
+        .detach();
         let mut this = Self {
             mode,
             query,
+            filter: Filter {
+                sort: Sort::Relevance,
+                ..Filter::default()
+            },
+            categories: Vec::new(),
             hits: Vec::new(),
+            total: 0,
             icons: HashMap::new(),
             searching: false,
             search_serial: 0,
@@ -236,51 +351,63 @@ impl NewInstance {
             pages: HashMap::new(),
             versions: HashMap::new(),
             version: None,
+            pack_loader: None,
             scroll: UniformListScrollHandle::new(),
+            pack_name,
+            game_search,
             name,
-            mc_search,
-            mc_scroll: UniformListScrollHandle::new(),
             releases: Vec::new(),
             minecraft: None,
-            loader: 0,
+            loader: 1,
+            loader_games: HashMap::new(),
             loader_versions: Vec::new(),
             loader_version: None,
             loader_recommended: None,
             loader_loading: false,
-            loader_scroll: UniformListScrollHandle::new(),
             loader_serial: 0,
+            loader_search,
+            kits: BTreeSet::new(),
             icon: None,
             link,
             prepared: None,
             groups: BTreeMap::new(),
             foreign: None,
             foreign_roots: Vec::new(),
-            foreign_pick: None,
+            foreign_picked: BTreeSet::new(),
             foreign_name,
+            carry: Carry {
+                screenshots: false,
+                ..Carry::default()
+            },
+            hints: Default::default(),
+            width: WIDTH,
             busy: None,
             abort: None,
-            error: None,
             _subs: subs,
         };
         this.search(cx);
-        if mode == Mode::Launchers {
-            this.scan_foreign(cx);
-        }
+        this.load_loader_games(cx);
+        this.scan_foreign(cx);
         this.focus_input(window, cx);
         this
     }
 
     fn focus_input(&self, window: &mut Window, cx: &mut Context<Self>) {
         let input = match self.mode {
-            Mode::Modrinth => &self.query,
-            Mode::Custom => &self.name,
-            Mode::Launchers => &self.foreign_name,
+            Mode::Catalog => &self.query,
+            Mode::Scratch => &self.name,
             Mode::Import => &self.link,
         };
         input.update(cx, |s, cx| s.focus(window, cx));
     }
 
-    /// Runs `work` with a spinner, turning its error into the dialog's error line.
+    fn show_mode(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {
+        self.mode = mode;
+        self.focus_input(window, cx);
+        cx.notify();
+    }
+
+    /// Runs `work` with a spinner, showing its error as a toast.
     fn run<T: Send + 'static>(
         &mut self,
         label: SharedString,
@@ -293,7 +420,6 @@ impl NewInstance {
             return;
         }
         self.busy = Some(label);
-        self.error = None;
         cx.notify();
         if let Some(mut progress) = progress {
             cx.spawn(async move |this, cx| {
@@ -317,7 +443,7 @@ impl NewInstance {
                 this.abort = None;
                 match result {
                     Ok(Ok(value)) => done(this, value, cx),
-                    Ok(Err(e)) => this.error = Some(e.into()),
+                    Ok(Err(e)) => toast::show(ToastKind::Error, e, cx),
                     Err(_) => {}
                 }
                 cx.notify();
@@ -337,7 +463,7 @@ impl NewInstance {
     }
 
     /// Creates an instance for a checked pack and starts installing it into the launch bar.
-    fn finish(&mut self, prepared: Prepared, title: Option<String>, cx: &mut Context<Self>) {
+    fn finish(&mut self, prepared: Prepared, name: Option<String>, cx: &mut Context<Self>) {
         let state = AppState::global(cx);
         let Some(store) = state.read(cx).store.clone() else {
             return;
@@ -346,20 +472,18 @@ impl NewInstance {
             release,
             source,
             icon,
-            title: linked_title,
+            title,
             modrinth,
             github,
         } = prepared;
-        let title = title.or(linked_title);
-        let typed = self.name.read(cx).value().trim().to_string();
-        let name = match () {
-            _ if !typed.is_empty() && self.mode != Mode::Modrinth => typed,
-            _ => title.unwrap_or_else(|| release.name.clone()),
-        };
+        let name = name
+            .filter(|n| !n.trim().is_empty())
+            .or(title)
+            .unwrap_or_else(|| release.name.clone());
         let id = match store.create(&name, &release.minecraft, Some(release.loader.clone())) {
             Ok(id) => id,
             Err(e) => {
-                self.error = Some(e.to_string().into());
+                toast::show(ToastKind::Error, e.to_string(), cx);
                 cx.notify();
                 return;
             }
@@ -394,96 +518,219 @@ impl NewInstance {
             s.install_pack(&id, request, cx);
         });
     }
-}
 
-/// Small tags naming what a field or drop area takes.
-fn chips<const N: usize>(names: [&'static str; N], cx: &App) -> gpui::Div {
-    let c = cx.theme().colors;
-    h_flex()
-        .flex_wrap()
-        .gap(px(6.))
-        .children(names.into_iter().map(|name| {
-            div()
-                .px(px(8.))
-                .py(px(2.))
-                .rounded(px(10.))
-                .bg(c.row)
-                .text_size(px(11.))
-                .text_color(c.text2)
-                .child(name)
-        }))
-}
-
-/// The right column of every mode, with a rule on its left.
-fn side_panel(height: f32, cx: &App) -> gpui::Stateful<gpui::Div> {
-    v_flex()
-        .id("new-instance-side")
-        .w(px(SIDE_WIDTH))
-        .flex_none()
-        .h(px(height))
-        .overflow_y_scroll()
-        .pl(px(16.))
-        .border_l_1()
-        .border_color(cx.theme().colors.border)
-}
-
-impl Render for NewInstance {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let c = cx.theme().colors;
-        let height = (f32::from(window.viewport_size().height) - 300.).clamp(240., 560.);
-        let view = cx.entity().downgrade();
-        let selected = MODES.iter().position(|m| *m == self.mode).unwrap_or(0);
-        let tabs = Tabs::new(
-            "new-instance-mode",
-            vec![
-                "Modrinth".into(),
-                t!("new_instance.empty").into(),
-                t!("new_instance.from_pack").into(),
-                t!("new_instance.from_launchers").into(),
-            ],
-            selected,
-            move |ix, window, cx| {
-                let _ = view.update(cx, |this, cx| {
-                    this.mode = MODES[ix];
-                    this.error = None;
-                    if this.mode == Mode::Launchers && this.foreign.is_none() {
-                        this.scan_foreign(cx);
-                    }
-                    this.focus_input(window, cx);
-                    cx.notify();
-                });
-            },
-        );
-        let content = match self.mode {
-            Mode::Modrinth => self.render_modrinth(height, cx),
-            Mode::Custom => self.render_custom(height, cx),
-            Mode::Import => self.render_import(height, cx),
-            Mode::Launchers => self.render_launchers(height, cx),
+    /// Shows what an empty name field becomes: the made-up name, the pack's own, the instance's.
+    fn sync_hints(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let name = match (self.mode, &self.prepared) {
+            (Mode::Import, Some(prepared)) => prepared
+                .title
+                .clone()
+                .unwrap_or_else(|| prepared.release.name.clone()),
+            _ => self.auto_name(),
         };
-        let status: AnyElement = match (&self.busy, &self.error) {
-            (Some(text), _) => h_flex()
+        let pack = catalog::pack_title(self).unwrap_or_default();
+        if self.hints.0 != name {
+            self.hints.0 = name.clone();
+            self.name
+                .update(cx, |s, cx| s.set_placeholder(name, window, cx));
+        }
+        if self.hints.1 != pack {
+            self.hints.1 = pack.clone();
+            self.pack_name
+                .update(cx, |s, cx| s.set_placeholder(pack, window, cx));
+        }
+    }
+
+    fn nav_width(&self) -> f32 {
+        if self.width < 920. {
+            NAV_NARROW
+        } else {
+            NAV_WIDTH
+        }
+    }
+
+    /// The width right of the side bar.
+    pub(super) fn main_width(&self) -> f32 {
+        self.width - self.nav_width()
+    }
+
+    fn render_nav(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let c = cx.theme().colors;
+        let found = self.foreign.as_ref().map_or(0, Vec::len);
+        let rows: Vec<AnyElement> = MODES
+            .into_iter()
+            .enumerate()
+            .map(|(i, mode)| {
+                let on = self.mode == mode;
+                let badge = (mode == Mode::Import && found > 0).then(|| found.to_string());
+                nav_row(("new-instance-mode", i), on, window, cx)
+                    .h(px(50.))
+                    .items_start()
+                    .py(px(8.))
+                    .gap(px(10.))
+                    .child(div().pt(px(1.)).child(
+                        icon(mode.icon(), if on { c.accent } else { c.muted }).size(px(16.)),
+                    ))
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(2.))
+                            .child(div().truncate().child(mode.title()))
+                            .child(
+                                div()
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::NORMAL)
+                                    .text_color(c.muted)
+                                    .truncate()
+                                    .child(mode.nav_hint()),
+                            ),
+                    )
+                    .when_some(badge, |row, n| {
+                        row.child(
+                            div()
+                                .flex_none()
+                                .font_family(cx.theme().mono.clone())
+                                .text_size(px(11.))
+                                .font_weight(FontWeight::NORMAL)
+                                .text_color(c.accent)
+                                .child(n),
+                        )
+                    })
+                    .on_click(
+                        cx.listener(move |this, _, window, cx| this.show_mode(mode, window, cx)),
+                    )
+                    .into_any_element()
+            })
+            .collect();
+        let selected = MODES.iter().position(|m| *m == self.mode);
+        v_flex()
+            .w(px(self.nav_width()))
+            .flex_none()
+            .h_full()
+            .pt(px(18.))
+            .px(px(10.))
+            .pb(px(14.))
+            .bg(c.panel)
+            .border_r_1()
+            .border_color(c.border)
+            .child(
+                v_flex()
+                    .px(px(8.))
+                    .pb(px(16.))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .text_size(px(16.))
+                            .child(t!("new_instance.title").to_string()),
+                    )
+                    .child(
+                        div()
+                            .mt(px(3.))
+                            .text_size(px(12.))
+                            .text_color(c.muted)
+                            .child(t!("new_instance.subtitle").to_string()),
+                    ),
+            )
+            .child(motion::highlighted(
+                "new-instance-nav",
+                v_flex().gap(px(2.)),
+                rows,
+                selected,
+                |d| d.rounded(px(6.)).bg(c.sel),
+                window,
+                cx,
+            ))
+            .child(div().flex_1())
+            .child(
+                h_flex()
+                    .mx(px(4.))
+                    .p(px(12.))
+                    .gap(px(10.))
+                    .items_start()
+                    .rounded(px(10.))
+                    .border_1()
+                    .border_dashed()
+                    .border_color(c.border)
+                    .child(icon(IconName::Upload, c.muted).size(px(16.)).flex_none())
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(8.))
+                            .child(
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(c.muted)
+                                    .line_height(relative(1.45))
+                                    .child(t!("new_instance.drop_anywhere").to_string()),
+                            )
+                            .child(chips([".mrpack", ".riven", ".zip"], cx)),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    fn render_head(&self, cx: &mut Context<Self>) -> AnyElement {
+        let c = cx.theme().colors;
+        h_flex()
+            .flex_none()
+            .items_start()
+            .gap(px(12.))
+            .px(px(24.))
+            .pt(px(18.))
+            .pb(px(14.))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .text_size(px(18.))
+                            .child(self.mode.title()),
+                    )
+                    .child(
+                        div()
+                            .mt(px(3.))
+                            .text_color(c.muted)
+                            .child(self.mode.subtitle()),
+                    ),
+            )
+            .child(
+                Button::new("new-instance-close")
+                    .ghost()
+                    .icon(IconName::Close)
+                    .tooltip(t!("common.close"))
+                    .on_click(|_, _, cx| {
+                        AppState::global(cx).update(cx, |s, cx| s.close_modal(cx))
+                    }),
+            )
+            .into_any_element()
+    }
+
+    fn render_footer(&self, cx: &mut Context<Self>) -> AnyElement {
+        let c = cx.theme().colors;
+        let status: AnyElement = match &self.busy {
+            Some(text) => h_flex()
                 .gap(px(8.))
+                .min_w_0()
                 .text_color(c.muted)
                 .child(motion::spinner(
                     "new-instance-busy",
                     icon(IconName::Loader, c.muted).size(px(14.)),
                     cx,
                 ))
-                .child(text.clone())
+                .child(div().min_w_0().truncate().child(text.clone()))
                 .into_any_element(),
-            (None, Some(error)) => div()
-                .text_color(c.warn)
-                .line_height(relative(1.4))
-                .child(error.clone())
+            None => div()
+                .min_w_0()
+                .truncate()
+                .text_size(px(12.))
+                .text_color(c.muted)
+                .child(self.summary(cx))
                 .into_any_element(),
-            _ => div().into_any_element(),
         };
-        let body = v_flex()
-            .gap(px(14.))
-            .child(h_flex().child(tabs))
-            .child(content)
-            .child(div().min_h(px(22.)).child(status));
-        let busy = self.busy.is_some();
         let cancel = match self.abort.clone() {
             Some(abort) => Button::new("stop")
                 .outline()
@@ -496,56 +743,144 @@ impl Render for NewInstance {
                 .label(t!("common.cancel"))
                 .on_click(|_, _, cx| AppState::global(cx).update(cx, |s, cx| s.close_modal(cx))),
         };
-        let action = match self.mode {
-            Mode::Modrinth => Button::new("install-modpack")
+        h_flex()
+            .flex_none()
+            .gap(px(12.))
+            .px(px(24.))
+            .py(px(14.))
+            .border_t_1()
+            .border_color(c.border)
+            .bg(c.panel)
+            .when(self.mode == Mode::Catalog, |row| {
+                row.child(
+                    h_flex()
+                        .flex_none()
+                        .gap(px(8.))
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .text_color(c.muted)
+                                .child(t!("new_instance.name").to_string()),
+                        )
+                        .child(TextField::new(&self.pack_name).w(px(240.))),
+                )
+            })
+            .child(div().flex_1().min_w_0().child(status))
+            .child(cancel)
+            .child(self.primary(cx))
+            .into_any_element()
+    }
+
+    /// What the main button would make, in a line.
+    fn summary(&self, cx: &App) -> String {
+        match self.mode {
+            Mode::Catalog => self.catalog_summary(),
+            Mode::Scratch => self.scratch_summary(cx),
+            Mode::Import => self.import_summary(),
+        }
+    }
+
+    fn primary(&self, cx: &mut Context<Self>) -> Button {
+        let busy = self.busy.is_some();
+        let button = |id: &'static str, glyph: IconName, label: SharedString| {
+            Button::new(id)
                 .primary()
                 .size(ButtonSize::Md)
-                .icon(IconName::Plus)
-                .label(t!("new_instance.install"))
-                .disabled(busy || self.picked_version().is_none())
-                .on_click(cx.listener(|this, _, _, cx| this.install_modrinth(cx))),
-            Mode::Custom => Button::new("create")
-                .primary()
-                .size(ButtonSize::Md)
-                .label(t!("new_instance.create"))
-                .disabled(busy || self.minecraft.is_none())
-                .on_click(cx.listener(|this, _, _, cx| this.create(cx))),
-            Mode::Import => {
-                let ready = self.prepared.is_some();
-                Button::new("install-pack")
-                    .primary()
-                    .size(ButtonSize::Md)
-                    .label(if ready {
-                        t!("new_instance.install")
-                    } else {
-                        t!("new_instance.check")
-                    })
-                    .disabled(busy)
-                    .on_click(cx.listener(|this, _, _, cx| match this.prepared.take() {
-                        Some(prepared) => this.finish(prepared, None, cx),
-                        None => this.check_link(cx),
-                    }))
-            }
-            Mode::Launchers => Button::new("import-foreign")
-                .primary()
-                .size(ButtonSize::Md)
-                .icon(IconName::Download)
-                .label(t!("new_instance.copy"))
-                .disabled(busy || self.foreign_pick.is_none())
-                .on_click(cx.listener(|this, _, _, cx| this.import_foreign(cx))),
+                .icon(glyph)
+                .label(label)
         };
-        dialog_shell(
-            t!("new_instance.title"),
-            t!("new_instance.subtitle"),
-            body,
-            vec![cancel, action],
-            cx,
-        )
+        match self.mode {
+            Mode::Catalog => button(
+                "install-modpack",
+                IconName::Plus,
+                t!("new_instance.install").into(),
+            )
+            .disabled(busy || self.picked_version().is_none())
+            .on_click(cx.listener(|this, _, _, cx| this.install_modrinth(cx))),
+            Mode::Scratch => button("create", IconName::Plus, t!("new_instance.create").into())
+                .disabled(busy || !self.can_create())
+                .on_click(cx.listener(|this, _, _, cx| this.create(cx))),
+            Mode::Import => match (&self.prepared, self.foreign_picked.len()) {
+                (Some(_), _) => button(
+                    "install-pack",
+                    IconName::Download,
+                    t!("new_instance.install_pack").into(),
+                )
+                .disabled(busy)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(prepared) = this.prepared.take() {
+                        let name = this.name.read(cx).value().trim().to_string();
+                        this.finish(prepared, Some(name), cx);
+                    }
+                })),
+                (None, n) => button(
+                    "import-foreign",
+                    IconName::Download,
+                    if n > 0 {
+                        t!("new_instance.import_n", n = n).into()
+                    } else {
+                        t!("new_instance.import_button").into()
+                    },
+                )
+                .disabled(busy || n == 0)
+                .on_click(cx.listener(|this, _, _, cx| this.import_foreign(cx))),
+            },
+        }
+    }
+}
+
+impl Render for NewInstance {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let c = cx.theme().colors;
+        let height = (f32::from(window.viewport_size().height) - 80.).clamp(420., HEIGHT);
+        self.width = WIDTH.min(f32::from(window.viewport_size().width) - 32.);
+        self.sync_hints(window, cx);
+        let page = match self.mode {
+            Mode::Catalog => self.render_catalog(cx),
+            Mode::Scratch => self.render_scratch(cx),
+            Mode::Import => self.render_import(window, cx),
+        };
+        h_flex()
+            .id("new-instance")
+            .h(px(height))
+            .items_start()
+            .rounded(px(12.))
+            .overflow_hidden()
+            .drag_over::<ExternalPaths>(move |style, _, _, _| style.bg(c.accent.opacity(0.04)))
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
+                cx.stop_propagation();
+                if let Some(path) = paths.paths().first() {
+                    this.open_file(path.clone(), cx);
+                }
+            }))
+            .child(self.render_nav(window, cx))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(self.render_head(cx))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .flex()
+                            .flex_col()
+                            .child(motion::enter(
+                                ("new-instance-page", self.mode as usize),
+                                v_flex().flex_1().min_h_0().child(page),
+                                6.,
+                                window,
+                                cx,
+                            )),
+                    )
+                    .child(self.render_footer(cx)),
+            )
     }
 }
 
 pub fn open(window: &mut Window, cx: &mut App) {
-    open_mode(Mode::Modrinth, window, cx);
+    open_mode(Mode::Catalog, window, cx);
 }
 
 pub fn open_mode(mode: Mode, window: &mut Window, cx: &mut App) {

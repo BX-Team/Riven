@@ -15,7 +15,7 @@ pub use game::GameMeta;
 pub use github::GitHub;
 pub use http::{Error, client};
 pub use identify::{Known, Matched, identify};
-pub use modrinth::Modrinth;
+pub use modrinth::{Category, Filter, Modrinth, Sort};
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
@@ -49,6 +49,8 @@ pub struct Hit {
     pub game_versions: Vec<String>,
     /// Loaders among the project's categories.
     pub loaders: Vec<String>,
+    /// The project's other categories.
+    pub categories: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

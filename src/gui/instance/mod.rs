@@ -161,18 +161,6 @@ impl InstanceView {
                 .is_some_and(|s| matches!(s.phase, session::Phase::Working { .. }))
     }
 
-    /// Modrinth projects among the files the table shows, as far as they are identified.
-    pub fn known_projects(&self, kind: Kind) -> Vec<String> {
-        if self.kind != kind {
-            return Vec::new();
-        }
-        self.mods
-            .rows()
-            .iter()
-            .filter_map(|r| r.project.clone())
-            .collect()
-    }
-
     pub fn new(
         id: String,
         name: SharedString,
@@ -268,6 +256,12 @@ impl InstanceView {
             self.reload(window, cx);
         }
         cx.notify();
+    }
+
+    pub fn show_kind(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(tab) = TABS.into_iter().find(|t| t.content() == Some(kind)) {
+            self.select(tab, window, cx);
+        }
     }
 
     /// Reads the content folder again, then fills in titles and icons from Modrinth.

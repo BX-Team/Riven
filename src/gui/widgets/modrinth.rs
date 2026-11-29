@@ -15,8 +15,6 @@ pub const RESULTS: u32 = 40;
 pub const SEARCH_DELAY: Duration = Duration::from_millis(250);
 /// Icons fetched at once while results come in.
 pub const PARALLEL_ICONS: usize = 8;
-/// Height of one search result row.
-pub const HIT_HEIGHT: f32 = 58.;
 
 /// A Modrinth client whose API answers are kept on disk for `fresh`.
 pub fn client(fresh: Duration) -> Modrinth {

@@ -9,6 +9,8 @@ use crate::{Cache, Error, Result};
 const MOJANG_MANIFEST: &str = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
 const FABRIC_META: &str = "https://meta.fabricmc.net/v2/versions/loader";
 const QUILT_META: &str = "https://meta.quiltmc.org/v3/versions/loader";
+const FABRIC_GAMES: &str = "https://meta.fabricmc.net/v2/versions/game";
+const QUILT_GAMES: &str = "https://meta.quiltmc.org/v3/versions/game";
 const NEOFORGE_VERSIONS: &str =
     "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge";
 const FORGE_PROMOTIONS: &str =
@@ -227,6 +229,72 @@ impl GameMeta {
     }
 }
 
+impl GameMeta {
+    /// Minecraft versions `loader` has builds for, in no particular order.
+    pub async fn loader_games(&self, loader: LoaderKind) -> Result<Vec<String>> {
+        Ok(match loader {
+            LoaderKind::Fabric | LoaderKind::Quilt => {
+                #[derive(Deserialize)]
+                struct Game {
+                    version: String,
+                }
+                let url = if loader == LoaderKind::Fabric {
+                    FABRIC_GAMES
+                } else {
+                    QUILT_GAMES
+                };
+                let games: Vec<Game> = self.get(url).await?;
+                games.into_iter().map(|g| g.version).collect()
+            }
+            LoaderKind::NeoForge => {
+                #[derive(Deserialize)]
+                struct Versions {
+                    versions: Vec<String>,
+                }
+                let all: Versions = self.get(NEOFORGE_VERSIONS).await?;
+                let mut games: Vec<String> = all
+                    .versions
+                    .iter()
+                    .filter_map(|v| neoforge_minecraft(v))
+                    .collect();
+                games.sort();
+                games.dedup();
+                games
+            }
+            LoaderKind::Forge => {
+                let all: std::collections::HashMap<String, Vec<String>> =
+                    self.get(FORGE_VERSIONS).await?;
+                all.into_keys().filter(|v| has_forge_installer(v)).collect()
+            }
+        })
+    }
+}
+
+/// The game version a NeoForge version is for, the reverse of [`neoforge_prefix`].
+fn neoforge_minecraft(version: &str) -> Option<String> {
+    // Builds for snapshots carry the release they lead to, which may not exist yet.
+    if version.contains("snapshot") {
+        return None;
+    }
+    let release = version.split(['-', '+']).next()?;
+    let parts: Vec<u32> = release
+        .split('.')
+        .map(str::parse)
+        .collect::<std::result::Result<_, _>>()
+        .ok()?;
+    let (first, minor, patch) = match parts.as_slice() {
+        [year, drop, patch, _] => (year.to_string(), *drop, *patch),
+        [minor, patch, _] => (format!("1.{minor}"), *patch, 0),
+        _ => return None,
+    };
+    Some(match (parts.len(), minor, patch) {
+        (4, minor, 0) => format!("{first}.{minor}"),
+        (4, minor, patch) => format!("{first}.{minor}.{patch}"),
+        (_, 0, _) => first,
+        (_, minor, _) => format!("{first}.{minor}"),
+    })
+}
+
 /// Forge before 1.6 keeps its files in the default `.minecraft` whatever the game folder is.
 fn has_forge_installer(minecraft: &str) -> bool {
     numeric_cmp(minecraft, "1.6") != Ordering::Less
@@ -328,6 +396,25 @@ mod tests {
             .await
             .unwrap();
         assert!(neoforge.iter().all(|v| v.starts_with("21.1.")));
+    }
+
+    #[tokio::test]
+    async fn neoforge_games_read_back_both_numbering_schemes() {
+        let games = offline("neoforge-games")
+            .loader_games(LoaderKind::NeoForge)
+            .await
+            .unwrap();
+        for mc in ["1.21.1", "26.1.2"] {
+            assert!(games.contains(&mc.to_owned()), "{mc} missing");
+            let prefix = neoforge_prefix(mc);
+            assert!(
+                games
+                    .iter()
+                    .all(|g| neoforge_prefix(g) != prefix || g == mc)
+            );
+        }
+        assert!(!games.contains(&"1.12.2".to_owned()));
+        assert!(!games.contains(&"26.1".to_owned()));
     }
 
     #[tokio::test]

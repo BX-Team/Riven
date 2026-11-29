@@ -1,6 +1,7 @@
 pub mod code_editor;
 pub mod dialog;
 pub mod file_tree;
+pub mod filters;
 pub mod help;
 pub mod java_picker;
 pub mod markdown;

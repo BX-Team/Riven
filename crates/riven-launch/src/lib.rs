@@ -68,6 +68,8 @@ pub enum LaunchError {
         name: String,
         kind: riven_format::Kind,
     },
+    #[error("`{0}` is a data pack; instances take only mods, resource packs and shaders")]
+    DataPack(String),
     #[error("cannot upload: {0}")]
     Upload(String),
     #[error("cannot read another launcher's instances: {0}")]

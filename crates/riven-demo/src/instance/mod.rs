@@ -134,7 +134,7 @@ impl Demo {
         self.modal_serial += 1;
         self.modal = Some(Modal {
             view: view.into(),
-            width: px(640.),
+            width: px(820.),
             focus: cx.focus_handle(),
             serial: self.modal_serial,
             closing: false,

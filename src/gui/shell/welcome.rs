@@ -231,13 +231,13 @@ impl Welcome {
         let name = super::launch_bar::selected_account(st).map(|a| a.name);
         let cards = [
             (
-                Mode::Modrinth,
+                Mode::Catalog,
                 IconName::Compass,
                 t!("welcome.start_modrinth"),
                 t!("welcome.start_modrinth_hint"),
             ),
             (
-                Mode::Custom,
+                Mode::Scratch,
                 IconName::Plus,
                 t!("welcome.start_custom"),
                 t!("welcome.start_custom_hint"),
