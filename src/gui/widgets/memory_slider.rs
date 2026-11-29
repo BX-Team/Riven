@@ -4,7 +4,7 @@ use gpui::{
     App, AppContext as _, Context, DefiniteLength, Entity, IntoElement, ParentElement as _, Render,
     Styled as _, Subscription, Window, div, px, relative,
 };
-use gpui_base::slider::{SliderEvent, SliderState, SliderValue};
+use gpui_base::slider::{SliderEvent, SliderState};
 use gpui_base::{Slider, SliderIndicator, SliderThumb, SliderTrack};
 use riven_format::MemoryMb;
 use rust_i18n::t;
@@ -84,19 +84,6 @@ impl MemorySlider {
                 _sub: sub,
             }
         })
-    }
-
-    /// Shows another value without reporting it, as when an override starts from the defaults.
-    pub fn set(&mut self, value: MemoryMb, window: &mut Window, cx: &mut Context<Self>) {
-        self.value = value;
-        self.state.update(cx, |s, cx| {
-            s.set_value(
-                SliderValue::Range(value.min as f32, value.max as f32),
-                window,
-                cx,
-            )
-        });
-        cx.notify();
     }
 }
 

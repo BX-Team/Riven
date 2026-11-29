@@ -190,6 +190,8 @@ time:
   minutes_ago: "%{n} min ago"
   hours_ago: "%{n} h ago"
 launch:
+  repaired_none: "The pack's files are in order"
+  repaired: "Pack files restored: %{n}"
   play: Play
   pack_current: Pack up to date
   pack_newer: "%{version} is out"
@@ -418,8 +420,6 @@ settings:
   memory_min: Minimum
   memory_max: Maximum
   window: Game window
-  window_width: Width
-  window_height: Height
   window_fullscreen: Fullscreen
   wrapper: Wrapper
   env: Environment variables
@@ -522,7 +522,6 @@ new_instance:
   latest: latest
   import_empty: The pack shows here once it is checked
   loader_version: Loader version
-  icon: Icon
   pick_icon: Choose an image…
   clear_icon: Remove the icon
   bad_icon: That file is not an image
@@ -539,51 +538,121 @@ new_instance:
   copy: Import
   copying: "Copying files: %{done} of %{total}"
 instance_settings:
-  icon_from_pack: Set by the pack
-  loader_pick: Minecraft, the loader and its build
-  icon_change: Change…
+  icon_change: Change the icon
   java: Java
-  commands: Launch commands
+  commands: Commands and environment
   pre_launch: Before launch
   post_exit: After exit
-  inherited: "Inherited:"
-  override: Override
   java_auto: automatic
   none: none
   custom: custom
-  launch: Launch
   version: Version
-  set_by_pack: set by the pack
+  set_by_pack: The pack sets the version and icon
   looking_up: Looking up the loader…
-  played: Play time
   never_played: Not played yet
   own_mods: Unlock the pack
-  own_mods_hint: Full control over mods — add your own, switch off or remove the pack's. The rest still updates with the pack.
-  general: General
+  own_mods_hint: Your own mods, switching off and removing the pack's. The rest still updates with the pack.
+  unlocked_note: If a pack update breaks your changes, the pack's version replaces yours. The instance's Mods tab can now be edited.
+  overview: Overview
+  overview_hint: Name, stats and quick actions
   pack: Pack
-  pack_hint: Where the instance's pack comes from, its channel and optional parts.
-  launch_hint: Until overridden, the launcher's settings apply.
-  pack_source: Link
-  pack_version: Installed version
-  pack_version_hint: The pack also checks for updates every time you press Play.
-  pack_version_modrinth: New Modrinth or GitHub versions are installed only when you press Update.
-  pack_check: Check now
+  pack_hint: Where the pack comes from, its version and optional parts
+  java_memory: Java and memory
+  java_hint: For this instance only. Whatever is not overridden comes from the launcher's settings
+  launch: Launch
+  launch_hint: How the game opens for this instance
+  files: Files
+  files_hint: What takes up space, and world backups
+  export: Export
+  export_title: Export the instance
+  export_hint: Make a file to give the instance to a friend or move it to another computer
+  nav_update: update
+  nav_own: "own · %{n}"
+  pack_chip: "pack %{version}"
+  pack_chip_channel: "pack %{version} · %{channel}"
+  stat_played: Played
+  stat_last: Last played
+  stat_mods: Mods
+  stat_mods_pack: all from the pack
+  stat_mods_own: "%{n} of your own"
+  stat_hours: "%{h} h"
+  stat_disk: On disk
+  stat_worlds: "worlds %{size}"
+  folder_instance: Instance
+  actions: Actions
+  export_action_hint: A file for a friend or another computer
+  open_page: Open →
+  duplicate_hint: A copy with worlds and settings
+  pack_source: Pack link
+  pack_version_hint: Updates are also checked every time you press Play
+  pack_version_modrinth: New Modrinth or GitHub versions are installed only when you press Update
+  pack_check: Check
   pack_checking: Checking…
-  pack_current: Up to date
+  pack_current: up to date
   pack_newer: "%{version} is out"
   pack_channel: Channel
-  pack_channel_hint: beta gets new versions before stable
+  pack_channel_hint: Tested versions only
+  pack_channel_beta: New versions first, but they may have bugs
   pack_groups: Optional parts
   pack_groups_wait: Reading the pack…
   pack_no_groups: This pack has no optional parts
-  pack_apply_hint: Files are downloaded and swapped in; progress shows in the bar below.
+  pack_apply_hint: applied with “Apply changes” above
   pack_apply: Apply changes
   pack_update: "Update to %{version}"
   pack_applying: Updating the pack…
-  java_runtime: Java runtime
-tweaks:
-  mangohud: MangoHud
-  gamemode: GameMode
+  repair: Check files
+  repair_hint: Download the pack's missing and changed files again. Worlds and your own files stay
+  repair_button: Check
+  like_launcher: Like the launcher
+  own: Own
+  launcher_settings: Launcher settings
+  inherited_summary: "like the launcher: %{value}"
+  java_auto_needs: "Riven downloads Java %{major} before launch"
+  java_needs: "this version needs Java %{major}"
+  memory_own: "%{amount} at most"
+  args_count: "%{n} args"
+  commands_own: own for the instance
+  files_logs: Logs and crashes
+  files_other: Everything else
+  files_worlds: "saves/ · worlds: %{n}"
+  files_backups: "backups/ · copies: %{n}"
+  files_screenshots: "screenshots/ · %{n}"
+  world_copies: World backups
+  world_copies_hint: Made before a pack update when the launcher's settings say so, and by hand
+  back_up_now: Back up now
+  backup_update: "%{name} · before a pack update"
+  export_riven: Riven file
+  export_riven_hint: Mods by link and your files inside; opens in Riven. Weighs megabytes
+  export_mrpack: Modrinth
+  export_mrpack_hint: For Prism, the Modrinth App and other launchers
+  export_prism: Full archive
+  export_prism_hint: Everything inside, installs without internet. For Prism Launcher and MultiMC
+  export_what: What goes in
+  export_never: Accounts, logs, crash reports and caches never do
+  export_label: Label
+  part_pack: Pack files
+  part_pack_hint: always in
+  part_own_mods: Own mods
+  part_own_mods_hint: not in the pack
+  part_configs: Configs
+  part_configs_hint: config/ and mods' other files
+  part_configs_pack_hint: only what you changed or added
+  part_options: Game settings
+  part_options_hint: graphics, sound, controls
+  part_servers: Server list
+  part_shaders_hint: besides the pack's
+  part_worlds_hint: "%{picked} of %{total}"
+  part_files: "files: %{n}"
+  part_linked: by link
+  export_scanning: Reading the instance's files…
+  export_vanilla: Export needs an instance with a mod loader.
+  export_linked: "by link: %{n}"
+  export_worlds: "worlds: %{n}"
+  export_running: "Writing %{file}…"
+  export_done: "Done: %{file}"
+  export_show: Show in folder
+  export_button: Export…
+  export_again: Again…
 folders:
   instances: Instances
   store: File store
@@ -649,6 +718,12 @@ logs:
   empty_title: No log yet
   empty_hint: Start the game and its output appears here
 confirm:
+  clear_instance_logs_title: Clear the logs?
+  clear_instance_logs_body: Logs and crash reports of earlier launches are removed. The last launch's log stays.
+  clear_screenshots_title: Delete the screenshots?
+  clear_screenshots_body: Every screenshot of this instance is deleted from the disk.
+  clear_backups_title: Delete the world backups?
+  clear_backups_body: Every backup of this instance's worlds is deleted. The worlds themselves stay.
   remove_offline_body: "The account leaves the launcher and %{name} leaves your BX ID. For a few days only you can take the nick back."
   stop_title: Stop the game?
   delete_pack_mod_body: The file leaves the instance and stays out through pack updates. "Bring back removed from the pack" returns it.

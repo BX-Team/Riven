@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Context, FontWeight, IntoElement, ParentElement as _, SharedString,
-    Styled as _, div, px, relative,
+    AnyElement, App, Context, Hsla, IntoElement, ParentElement as _, SharedString, Styled as _,
+    div, px, relative,
 };
 use riven_format::{Instance, Release, State};
 use riven_sync::remote;
@@ -12,14 +12,13 @@ use rust_i18n::t;
 
 use super::InstanceSettings;
 use crate::gui::common::runtime;
-use crate::gui::common::session;
 use crate::gui::common::state::AppState;
+use crate::gui::settings::{card, row, segmented};
 use crate::gui::widgets::dialog;
 use crate::gui::widgets::help;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
-    self, Button, ButtonSize, Dropdown, IconName, MenuItem, Section, Switch, W_SEMIBOLD, h_flex,
-    icon, motion, setting_row, v_flex,
+    self, Button, ButtonSize, IconName, Switch, W_SEMIBOLD, h_flex, icon, motion, v_flex,
 };
 
 const CHANNELS: [&str; 2] = ["stable", "beta"];
@@ -173,83 +172,185 @@ impl InstanceSettings {
         });
     }
 
-    pub(super) fn render_pack(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// Checks the pack's files; the result comes as a toast when the check ends.
+    fn repair_pack(&mut self, cx: &mut Context<Self>) {
+        let id = self.id.clone();
+        AppState::global(cx).update(cx, |s, cx| s.repair_pack(&id, cx));
+    }
+
+    fn version_card(&self, pack: &PackPanel, busy: bool, cx: &mut Context<Self>) -> AnyElement {
         let c = cx.theme().colors;
-        let mono = cx.theme().mono.clone();
-        let Some(pack) = &self.pack else {
-            return div().into_any_element();
-        };
-        let busy = AppState::global(cx)
-            .read(cx)
-            .sessions
-            .get(&self.id)
-            .is_some_and(session::Session::busy);
-        let view = cx.entity().downgrade();
-        let upstream = pack.upstream.as_ref();
-        let source = match (
-            upstream.and_then(|i| i.modrinth.as_ref()),
-            upstream.and_then(|i| i.github.as_ref()),
-        ) {
-            (Some(m), _) => format!("https://modrinth.com/modpack/{}", m.project),
-            (None, Some(g)) => format!("https://github.com/{}/releases/tag/{}", g.repo, g.tag),
-            _ => pack.state.source.trim_start_matches(r"\\?\").to_owned(),
-        };
-        let copy = source.clone();
-        let channels: Vec<MenuItem> = CHANNELS
-            .iter()
-            .map(|c| (*c).to_owned())
-            .chain(
-                (!CHANNELS.contains(&pack.channel.as_str()) && !pack.channel.is_empty())
-                    .then(|| pack.channel.clone()),
-            )
-            .map(|c| MenuItem::new(c.clone(), c))
-            .collect();
-        let has_channels = remote::channel_of(&pack.state.source).is_some();
-        let latest = match (&pack.remote, &pack.upstream) {
-            (Remote::Ready(_), Some(_)) => AppState::global(cx)
-                .read(cx)
-                .pack_updates
-                .get(&self.id)
-                .map(|v| v.version().to_owned()),
-            (Remote::Ready(release), None) => Some(release.version.clone()),
-            _ => None,
-        };
-        let newer = latest.as_ref().is_some_and(|v| *v != pack.state.version);
-        let changes = !Self::group_changes(pack).is_empty()
-            || remote::channel_of(&pack.state.source).is_some_and(|c| c != pack.channel);
-        let status: AnyElement = match &pack.remote {
-            Remote::Unchecked => div().into_any_element(),
-            Remote::Checking => h_flex()
-                .gap(px(8.))
-                .text_color(c.muted)
-                .child(motion::spinner(
-                    "pack-check",
-                    icon(IconName::Loader, c.muted).size(px(13.)),
-                    cx,
-                ))
-                .child(t!("instance_settings.pack_checking").to_string())
-                .into_any_element(),
-            Remote::Failed(e) => div()
-                .text_color(c.warn)
-                .line_height(relative(1.4))
-                .child(e.clone())
-                .into_any_element(),
-            Remote::Ready(_) if newer => div()
-                .text_color(c.accent)
-                .child(
-                    t!(
-                        "instance_settings.pack_newer",
-                        version = latest.clone().unwrap_or_default()
-                    )
-                    .to_string(),
+        let latest = pack.latest(cx, &self.id);
+        let newer = pack.newer(cx, &self.id);
+        let changes = pack.has_changes();
+        let (text, tone): (String, Hsla) = match &pack.remote {
+            Remote::Unchecked => (String::new(), c.muted),
+            Remote::Checking => (t!("instance_settings.pack_checking").into(), c.muted),
+            Remote::Failed(e) => (e.to_string(), c.warn),
+            Remote::Ready(_) if newer.is_some() => (
+                t!(
+                    "instance_settings.pack_newer",
+                    version = newer.clone().unwrap_or_default()
                 )
-                .into_any_element(),
-            Remote::Ready(_) => div()
-                .text_color(c.ok)
-                .child(t!("instance_settings.pack_current").to_string())
-                .into_any_element(),
+                .into(),
+                c.warn,
+            ),
+            Remote::Ready(_) => (t!("instance_settings.pack_current").into(), c.ok),
         };
-        let groups: Vec<AnyElement> = match &pack.remote {
+        let checking = matches!(pack.remote, Remote::Checking);
+        let name = match &pack.remote {
+            Remote::Ready(release) => release.name.clone(),
+            _ => self.instance.name.clone(),
+        };
+        let action = if newer.is_some() || changes {
+            Button::new("pack-apply")
+                .primary()
+                .label(if changes {
+                    t!("instance_settings.pack_apply")
+                } else {
+                    t!(
+                        "instance_settings.pack_update",
+                        version = latest.unwrap_or_default()
+                    )
+                })
+                .disabled(busy)
+                .on_click(cx.listener(|this, _, _, cx| this.apply_pack(cx)))
+        } else {
+            Button::new("pack-check-now")
+                .label(if checking {
+                    t!("instance_settings.pack_checking")
+                } else {
+                    t!("instance_settings.pack_check")
+                })
+                .disabled(checking)
+                .on_click(cx.listener(|this, _, _, cx| this.check_pack(cx)))
+        };
+        let status = h_flex()
+            .gap(px(14.))
+            .px(px(20.))
+            .py(px(16.))
+            .child(
+                div()
+                    .size(px(38.))
+                    .flex_none()
+                    .rounded(px(10.))
+                    .bg(tone.opacity(0.15))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .map(|d| {
+                        let glyph = icon(IconName::Refresh, tone).size(px(18.));
+                        if checking {
+                            d.child(motion::spinner(glyph, cx))
+                        } else {
+                            d.child(glyph)
+                        }
+                    }),
+            )
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        h_flex()
+                            .gap(px(6.))
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .text_size(px(15.))
+                                    .font_weight(W_SEMIBOLD)
+                                    .child(format!("{name} {}", pack.state.version)),
+                            )
+                            .when(!text.is_empty(), |row| {
+                                row.child(
+                                    div()
+                                        .min_w_0()
+                                        .truncate()
+                                        .text_color(tone)
+                                        .child(format!("· {text}")),
+                                )
+                            }),
+                    )
+                    .child(
+                        div()
+                            .mt(px(3.))
+                            .text_size(px(12.))
+                            .text_color(c.muted)
+                            .child(if pack.upstream.is_some() {
+                                t!("instance_settings.pack_version_modrinth").to_string()
+                            } else {
+                                t!("instance_settings.pack_version_hint").to_string()
+                            }),
+                    ),
+            )
+            .child(action);
+        let mut rows = vec![status.into_any_element()];
+        if remote::channel_of(&pack.state.source).is_some() {
+            let mut channels: Vec<String> = CHANNELS.iter().map(|c| (*c).to_owned()).collect();
+            if !pack.channel.is_empty() && !channels.contains(&pack.channel) {
+                channels.push(pack.channel.clone());
+            }
+            let selected = channels
+                .iter()
+                .position(|c| *c == pack.channel)
+                .unwrap_or(0);
+            let view = cx.entity().downgrade();
+            let picked = channels.clone();
+            rows.push(
+                row(
+                    t!("instance_settings.pack_channel").to_string(),
+                    Some(if pack.channel == "beta" {
+                        t!("instance_settings.pack_channel_beta").into()
+                    } else {
+                        t!("instance_settings.pack_channel_hint").into()
+                    }),
+                    h_flex()
+                        .gap(px(8.))
+                        .child(segmented(
+                            "pack-channel",
+                            channels.into_iter().map(SharedString::from).collect(),
+                            selected,
+                            move |i, _, cx| {
+                                let channel = picked[i].clone();
+                                let _ = view.update(cx, |this, cx| {
+                                    if let Some(pack) = &mut this.pack {
+                                        pack.channel = channel;
+                                    }
+                                    this.check_pack(cx);
+                                });
+                            },
+                            cx,
+                        ))
+                        .child(help::button(
+                            "help-channel",
+                            "cli/installing#riven-install",
+                            cx,
+                        )),
+                    cx,
+                )
+                .px(px(20.))
+                .into_any_element(),
+            );
+        }
+        card(12., rows, cx).overflow_hidden().into_any_element()
+    }
+
+    fn groups_section(&self, pack: &PackPanel, cx: &mut Context<Self>) -> AnyElement {
+        let c = cx.theme().colors;
+        let view = cx.entity().downgrade();
+        let note = |text: String| {
+            div()
+                .px(px(18.))
+                .py(px(13.))
+                .text_color(c.muted)
+                .child(text)
+                .into_any_element()
+        };
+        let rows: Vec<AnyElement> = match &pack.remote {
+            Remote::Ready(release) if release.groups.is_empty() => {
+                vec![note(t!("instance_settings.pack_no_groups").into())]
+            }
             Remote::Ready(release) => release
                 .groups
                 .iter()
@@ -257,202 +358,197 @@ impl InstanceSettings {
                 .map(|(i, g)| {
                     let on = pack.groups.get(&g.id).copied().unwrap_or(g.default);
                     let (id, view) = (g.id.clone(), view.clone());
-                    h_flex()
-                        .gap(px(12.))
-                        .px(px(18.))
-                        .py(px(12.))
-                        .when(i > 0, |r| r.border_t_1().border_color(c.row))
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .child(div().font_weight(W_SEMIBOLD).child(g.name.clone()))
-                                .when_some(g.description.clone(), |col, d| {
-                                    col.child(div().text_size(px(12.)).text_color(c.muted).child(d))
-                                }),
-                        )
-                        .child(
-                            Switch::new(("pack-group", i), on)
-                                .accessible(g.name.clone())
-                                .on_change(move |on, _, cx| {
-                                    let id = id.clone();
-                                    let _ = view.update(cx, |this, cx| {
-                                        if let Some(pack) = &mut this.pack {
-                                            pack.groups.insert(id, on);
-                                        }
-                                        cx.notify();
-                                    });
-                                }),
-                        )
-                        .into_any_element()
+                    row(
+                        g.name.clone(),
+                        g.description.clone().map(Into::into),
+                        Switch::new(("pack-group", i), on)
+                            .large()
+                            .accessible(g.name.clone())
+                            .on_change(move |on, _, cx| {
+                                let id = id.clone();
+                                let _ = view.update(cx, |this, cx| {
+                                    if let Some(pack) = &mut this.pack {
+                                        pack.groups.insert(id, on);
+                                    }
+                                    cx.notify();
+                                });
+                            }),
+                        cx,
+                    )
+                    .into_any_element()
                 })
                 .collect(),
-            _ => Vec::new(),
+            _ => vec![note(t!("instance_settings.pack_groups_wait").into())],
         };
-        let groups_ready = matches!(pack.remote, Remote::Ready(_));
+        v_flex()
+            .gap(px(8.))
+            .child(
+                h_flex()
+                    .items_baseline()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .font_weight(W_SEMIBOLD)
+                            .text_color(c.text2)
+                            .child(t!("instance_settings.pack_groups").to_string()),
+                    )
+                    .when(pack.has_changes(), |row| {
+                        row.child(
+                            div()
+                                .text_size(px(12.))
+                                .text_color(c.muted)
+                                .child(t!("instance_settings.pack_apply_hint").to_string()),
+                        )
+                    }),
+            )
+            .child(card(12., rows, cx))
+            .into_any_element()
+    }
+
+    fn source_card(&self, pack: &PackPanel, busy: bool, cx: &mut Context<Self>) -> AnyElement {
+        let c = cx.theme().colors;
+        let mono = cx.theme().mono.clone();
+        let upstream = pack.upstream.as_ref();
+        let source = match (
+            upstream.and_then(|i| i.modrinth.as_ref()),
+            upstream.and_then(|i| i.github.as_ref()),
+        ) {
+            (Some(m), _) => format!("https://modrinth.com/modpack/{}", m.project),
+            (None, Some(g)) => format!("https://github.com/{}/releases/tag/{}", g.repo, g.tag),
+            _ => Self::pointer(pack).trim_start_matches(r"\\?\").to_owned(),
+        };
+        let copy = source.clone();
         let own_mods = AppState::global(cx)
             .read(cx)
             .instance(&self.id)
             .is_some_and(|i| i.own_mods);
         let unlock_id = self.id.clone();
-        let pick = view.clone();
-        v_flex()
-            .gap(px(14.))
-            .child(
-                Section::new()
-                    .row(setting_row(
-                        t!("instance_settings.pack_source").to_string(),
-                        None,
-                        h_flex()
-                            .gap(px(6.))
-                            .max_w(px(380.))
-                            .child(
-                                div()
-                                    .min_w_0()
-                                    .truncate()
-                                    .font_family(mono)
-                                    .text_size(px(12.))
-                                    .text_color(c.text2)
-                                    .child(source),
-                            )
-                            .child(
-                                moonglass::copy_button("pack-copy", move |_| copy.clone(), cx)
-                                    .ghost()
-                                    .size(ButtonSize::Xs),
-                            ),
-                        cx,
-                    ))
-                    .row(setting_row(
-                        t!("instance_settings.pack_version").to_string(),
-                        Some(if pack.upstream.is_some() {
-                            t!("instance_settings.pack_version_modrinth").into()
-                        } else {
-                            t!("instance_settings.pack_version_hint").into()
-                        }),
-                        h_flex()
-                            .gap(px(12.))
-                            .child(
-                                div()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .child(pack.state.version.clone()),
-                            )
-                            .child(status)
-                            .child(
-                                Button::new("pack-check-now")
-                                    .icon(IconName::Refresh)
-                                    .label(t!("instance_settings.pack_check"))
-                                    .disabled(matches!(pack.remote, Remote::Checking))
-                                    .on_click(cx.listener(|this, _, _, cx| this.check_pack(cx))),
-                            ),
-                        cx,
-                    ))
-                    .when(has_channels, |section| {
-                        section.row(setting_row(
-                            t!("instance_settings.pack_channel").to_string(),
-                            Some(t!("instance_settings.pack_channel_hint").into()),
-                            h_flex()
-                                .gap(px(8.))
-                                .child(
-                                    Dropdown::new(
-                                        "pack-channel",
-                                        channels,
-                                        Some(pack.channel.clone().into()),
-                                        move |v, _, cx| {
-                                            let _ = pick.update(cx, |this, cx| {
-                                                if let Some(pack) = &mut this.pack {
-                                                    pack.channel = v.to_string();
-                                                }
-                                                this.check_pack(cx);
-                                            });
-                                        },
-                                    )
-                                    .width(px(160.)),
-                                )
-                                .child(help::button(
-                                    "help-channel",
-                                    "cli/installing#riven-install",
-                                    cx,
-                                )),
-                            cx,
-                        ))
-                    })
-                    .row(setting_row(
-                        t!("instance_settings.own_mods").to_string(),
-                        Some(t!("instance_settings.own_mods_hint").into()),
-                        Switch::new("own-mods", own_mods)
-                            .accessible(t!("instance_settings.own_mods"))
-                            .on_change(move |on, _, cx| {
-                                if on {
-                                    confirm_unlock(unlock_id.clone(), cx)
-                                } else {
-                                    set_own_mods(&unlock_id, false, cx)
-                                }
-                            }),
-                        cx,
-                    )),
-            )
-            .child(
-                div()
-                    .pt(px(4.))
-                    .font_weight(W_SEMIBOLD)
-                    .child(t!("instance_settings.pack_groups").to_string()),
-            )
+        let link = h_flex()
+            .gap(px(12.))
+            .px(px(18.))
+            .py(px(14.))
             .child(
                 v_flex()
-                    .rounded(px(10.))
-                    .border_1()
-                    .border_color(c.border)
-                    .bg(c.panel)
-                    .map(|card| {
-                        if !groups_ready {
-                            card.child(
-                                div()
-                                    .px(px(18.))
-                                    .py(px(12.))
-                                    .text_color(c.muted)
-                                    .child(t!("instance_settings.pack_groups_wait").to_string()),
-                            )
-                        } else if groups.is_empty() {
-                            card.child(
-                                div()
-                                    .px(px(18.))
-                                    .py(px(12.))
-                                    .text_color(c.muted)
-                                    .child(t!("instance_settings.pack_no_groups").to_string()),
-                            )
-                        } else {
-                            card.children(groups)
-                        }
-                    }),
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .font_weight(W_SEMIBOLD)
+                            .child(t!("instance_settings.pack_source").to_string()),
+                    )
+                    .child(
+                        div()
+                            .mt(px(4.))
+                            .truncate()
+                            .font_family(mono)
+                            .text_size(px(12.))
+                            .text_color(c.muted)
+                            .child(source),
+                    ),
             )
-            .when(newer || changes, |col| {
-                col.child(
-                    h_flex()
-                        .gap(px(12.))
-                        .child(
-                            div()
-                                .flex_1()
-                                .text_size(px(12.))
-                                .text_color(c.muted)
-                                .child(t!("instance_settings.pack_apply_hint").to_string()),
-                        )
-                        .child(
-                            Button::new("pack-apply")
-                                .primary()
-                                .icon(IconName::Refresh)
-                                .label(if changes {
-                                    t!("instance_settings.pack_apply")
-                                } else {
-                                    t!(
-                                        "instance_settings.pack_update",
-                                        version = latest.unwrap_or_default()
-                                    )
-                                })
-                                .disabled(busy)
-                                .on_click(cx.listener(|this, _, _, cx| this.apply_pack(cx))),
-                        ),
+            .child(
+                moonglass::copy_button("pack-copy", move |_| copy.clone(), cx)
+                    .outline()
+                    .size(ButtonSize::Sm),
+            );
+        let repair = row(
+            t!("instance_settings.repair").to_string(),
+            Some(t!("instance_settings.repair_hint").into()),
+            Button::new("pack-repair")
+                .label(t!("instance_settings.repair_button"))
+                .loading(busy)
+                .disabled(busy)
+                .on_click(cx.listener(|this, _, _, cx| this.repair_pack(cx))),
+            cx,
+        );
+        let unlock = row(
+            t!("instance_settings.own_mods").to_string(),
+            Some(t!("instance_settings.own_mods_hint").into()),
+            Switch::new("own-mods", own_mods)
+                .large()
+                .accessible(t!("instance_settings.own_mods"))
+                .on_change(move |on, _, cx| {
+                    if on {
+                        confirm_unlock(unlock_id.clone(), cx)
+                    } else {
+                        set_own_mods(&unlock_id, false, cx)
+                    }
+                }),
+            cx,
+        );
+        let warn = own_mods.then(|| {
+            h_flex()
+                .items_start()
+                .gap(px(8.))
+                .mx(px(18.))
+                .mb(px(14.))
+                .px(px(12.))
+                .py(px(10.))
+                .rounded(px(8.))
+                .bg(c.warn.opacity(0.12))
+                .text_color(c.warn)
+                .text_size(px(12.))
+                .line_height(relative(1.5))
+                .child(
+                    div()
+                        .mt(px(2.))
+                        .child(icon(IconName::Alert, c.warn).size(px(14.))),
                 )
-            })
+                .child(
+                    div()
+                        .flex_1()
+                        .child(t!("instance_settings.unlocked_note").to_string()),
+                )
+        });
+        card(
+            12.,
+            vec![
+                link.into_any_element(),
+                repair.into_any_element(),
+                v_flex().child(unlock).children(warn).into_any_element(),
+            ],
+            cx,
+        )
+        .into_any_element()
+    }
+
+    pub(super) fn render_pack(&self, cx: &mut Context<Self>) -> AnyElement {
+        let Some(pack) = &self.pack else {
+            return div().into_any_element();
+        };
+        let busy = self.busy(cx);
+        v_flex()
+            .gap(px(16.))
+            .child(self.version_card(pack, busy, cx))
+            .child(self.groups_section(pack, cx))
+            .child(self.source_card(pack, busy, cx))
             .into_any_element()
+    }
+}
+
+impl PackPanel {
+    /// The newest version the pack offers, once checked.
+    fn latest(&self, cx: &App, id: &str) -> Option<String> {
+        match (&self.remote, &self.upstream) {
+            (Remote::Ready(_), Some(_)) => AppState::global(cx)
+                .read(cx)
+                .pack_updates
+                .get(id)
+                .map(|v| v.version().to_owned()),
+            (Remote::Ready(release), None) => Some(release.version.clone()),
+            _ => None,
+        }
+    }
+
+    /// The newer version than the installed one, when there is one.
+    pub(super) fn newer(&self, cx: &App, id: &str) -> Option<String> {
+        self.latest(cx, id).filter(|v| *v != self.state.version)
+    }
+
+    /// Whether the picked channel or optional parts differ from what is installed.
+    fn has_changes(&self) -> bool {
+        !InstanceSettings::group_changes(self).is_empty()
+            || remote::channel_of(&self.state.source).is_some_and(|c| c != self.channel)
     }
 }

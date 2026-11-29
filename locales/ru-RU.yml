@@ -190,6 +190,8 @@ time:
   minutes_ago: "%{n} мин назад"
   hours_ago: "%{n} ч назад"
 launch:
+  repaired_none: "Файлы пака в порядке"
+  repaired: "Восстановлено файлов пака: %{n}"
   play: Играть
   pack_current: Пак актуален
   pack_newer: "Доступна %{version}"
@@ -418,8 +420,6 @@ settings:
   memory_min: Минимум
   memory_max: Максимум
   window: Окно игры
-  window_width: Ширина
-  window_height: Высота
   window_fullscreen: Полноэкранный режим
   wrapper: Обёртка
   env: Переменные окружения
@@ -522,7 +522,6 @@ new_instance:
   latest: последняя
   import_empty: Пак появится здесь после проверки
   loader_version: Версия загрузчика
-  icon: Иконка
   pick_icon: Выбрать изображение…
   clear_icon: Убрать иконку
   bad_icon: Этот файл не изображение
@@ -539,51 +538,121 @@ new_instance:
   copy: Импортировать
   copying: "Копируем файлы: %{done} из %{total}"
 instance_settings:
-  icon_from_pack: Задаёт пак
-  loader_pick: Minecraft, загрузчик и его версия
-  icon_change: Сменить…
+  icon_change: Сменить иконку
   java: Java
-  commands: Команды запуска
+  commands: Команды и окружение
   pre_launch: Перед запуском
   post_exit: После выхода
-  inherited: "Как в лаунчере:"
-  override: Переопределить
   java_auto: автоматически
   none: нет
   custom: свои
-  launch: Запуск
   version: Версия
-  set_by_pack: задаётся паком
+  set_by_pack: Версию и иконку задаёт пак
   looking_up: Ищем версию загрузчика…
-  played: Время в игре
   never_played: Ещё не запускался
   own_mods: Разблокировать пак
-  own_mods_hint: Полная свобода над модами — добавляйте свои, отключайте и удаляйте моды пака. Остальное по-прежнему обновляется с паком.
-  general: Общее
+  own_mods_hint: Свои моды, отключение и удаление модов пака. Остальное продолжит обновляться с паком.
+  unlocked_note: Если обновление пака принесёт тот же мод, версия пака заменит вашу. Вкладка «Моды» в инстансе стала редактируемой.
+  overview: Обзор
+  overview_hint: Название, статистика и быстрые действия
   pack: Пак
-  pack_hint: Откуда берётся пак инстанса, его канал и необязательные части.
-  launch_hint: Пока не переопределено, действуют настройки лаунчера.
-  pack_source: Ссылка
-  pack_version: Установленная версия
-  pack_version_hint: Пак также проверяет обновления при каждом нажатии «Играть».
-  pack_version_modrinth: Новые версии с Modrinth или GitHub ставятся только по кнопке «Обновить».
+  pack_hint: Откуда берётся пак, его версия и необязательные части
+  java_memory: Java и память
+  java_hint: Только для этого инстанса. Что не переопределено — берётся из настроек лаунчера
+  launch: Запуск
+  launch_hint: Как открывается игра для этого инстанса
+  files: Файлы
+  files_hint: Что занимает место и резервные копии миров
+  export: Экспорт
+  export_title: Экспорт инстанса
+  export_hint: Соберите файл, чтобы передать инстанс другу или перенести на другой компьютер
+  nav_update: обновление
+  nav_own: "своё · %{n}"
+  pack_chip: "пак %{version}"
+  pack_chip_channel: "пак %{version} · %{channel}"
+  stat_played: Наиграно
+  stat_last: Последний запуск
+  stat_mods: Моды
+  stat_mods_pack: все из пака
+  stat_mods_own: "своих: %{n}"
+  stat_hours: "%{h} ч"
+  stat_disk: На диске
+  stat_worlds: "из них миры %{size}"
+  folder_instance: Инстанс
+  actions: Действия
+  export_action_hint: Файл для друга или переноса
+  open_page: Открыть →
+  duplicate_hint: Копия с мирами и настройками
+  pack_source: Ссылка на пак
+  pack_version_hint: Обновления проверяются и при каждом нажатии «Играть»
+  pack_version_modrinth: Новые версии с Modrinth или GitHub ставятся только по кнопке «Обновить»
   pack_check: Проверить
   pack_checking: Проверяю…
-  pack_current: Актуально
-  pack_newer: "Доступна %{version}"
+  pack_current: актуальная версия
+  pack_newer: "доступна %{version}"
   pack_channel: Канал
-  pack_channel_hint: beta получает новые версии раньше stable
+  pack_channel_hint: Только проверенные версии
+  pack_channel_beta: Новые версии раньше всех, но могут быть ошибки
   pack_groups: Необязательные части
   pack_groups_wait: Читаю пак…
   pack_no_groups: В этом паке нет необязательных частей
-  pack_apply_hint: Файлы скачаются и заменятся; прогресс — в нижней панели.
+  pack_apply_hint: применятся по кнопке «Применить изменения» выше
   pack_apply: Применить изменения
   pack_update: "Обновить до %{version}"
   pack_applying: Обновляю пак…
-  java_runtime: Версия Java
-tweaks:
-  mangohud: MangoHud
-  gamemode: GameMode
+  repair: Проверить файлы
+  repair_hint: Скачать заново пропавшие и изменённые файлы пака. Миры и ваши файлы не трогаются
+  repair_button: Проверить
+  like_launcher: Как в лаунчере
+  own: Своё
+  launcher_settings: Настройки лаунчера
+  inherited_summary: "как в лаунчере: %{value}"
+  java_auto_needs: "Riven скачает Java %{major} перед запуском"
+  java_needs: "этой версии нужна Java %{major}"
+  memory_own: "%{amount} максимум"
+  args_count: "аргументов: %{n}"
+  commands_own: свои для инстанса
+  files_logs: Логи и краши
+  files_other: Остальное
+  files_worlds: "saves/ · миров: %{n}"
+  files_backups: "backups/ · копий: %{n}"
+  files_screenshots: "screenshots/ · %{n}"
+  world_copies: Копии миров
+  world_copies_hint: Делаются перед обновлением пака, если это включено в настройках лаунчера, и вручную
+  back_up_now: Сделать копию сейчас
+  backup_update: "%{name} · перед обновлением пака"
+  export_riven: Файл Riven
+  export_riven_hint: Моды по ссылкам, ваши файлы внутри; открывается в Riven. Весит мегабайты
+  export_mrpack: Modrinth
+  export_mrpack_hint: Для Prism, Modrinth App и других лаунчеров
+  export_prism: Полный архив
+  export_prism_hint: Всё внутри, ставится без интернета. Для Prism Launcher и MultiMC
+  export_what: Что положить
+  export_never: Аккаунты, логи, краш-репорты и кэш не попадают никогда
+  export_label: Подпись
+  part_pack: Файлы пака
+  part_pack_hint: всегда внутри
+  part_own_mods: Свои моды
+  part_own_mods_hint: которых нет в паке
+  part_configs: Конфиги
+  part_configs_hint: config/ и другие файлы модов
+  part_configs_pack_hint: только то, что вы поменяли или добавили
+  part_options: Настройки игры
+  part_options_hint: графика, звук, управление
+  part_servers: Список серверов
+  part_shaders_hint: кроме тех, что ставит пак
+  part_worlds_hint: "%{picked} из %{total}"
+  part_files: "файлов: %{n}"
+  part_linked: по ссылке
+  export_scanning: Читаю файлы инстанса…
+  export_vanilla: Экспорт работает для инстансов с загрузчиком модов.
+  export_linked: "по ссылке: %{n}"
+  export_worlds: "миров: %{n}"
+  export_running: "Собираю %{file}…"
+  export_done: "Готово: %{file}"
+  export_show: Показать в папке
+  export_button: Экспортировать…
+  export_again: Ещё раз…
 folders:
   instances: Инстансы
   store: Хранилище файлов
@@ -649,6 +718,12 @@ logs:
   empty_title: Логов пока нет
   empty_hint: Запустите игру, и её вывод появится здесь
 confirm:
+  clear_instance_logs_title: Очистить логи?
+  clear_instance_logs_body: Логи и отчёты о сбоях прошлых запусков удалятся. Лог последнего запуска останется.
+  clear_screenshots_title: Удалить скриншоты?
+  clear_screenshots_body: Все скриншоты этого инстанса удалятся с диска.
+  clear_backups_title: Удалить копии миров?
+  clear_backups_body: Все резервные копии миров этого инстанса удалятся. Сами миры останутся.
   remove_offline_body: "Аккаунт пропадёт из лаунчера, а ник %{name} — из вашего BX ID. Несколько дней вернуть его сможете только вы."
   stop_title: Остановить игру?
   delete_pack_mod_body: Файл пропадёт из инстанса и не вернётся с обновлениями пака. Вернуть его можно кнопкой «Вернуть удалённые из пака».

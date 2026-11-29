@@ -176,6 +176,15 @@ fn read_blob(source: &Path) -> Result<Blob, Error> {
 
 /// Builds the manifest of `project` at its current version.
 pub fn build_release(project: &Project, repo: &Path) -> Result<Built, Error> {
+    assemble(project, repo, collect_overrides(repo, project)?)
+}
+
+/// Builds the manifest of `project` with `overrides` as its non-content files.
+pub fn assemble(
+    project: &Project,
+    repo: &Path,
+    overrides: Vec<OverrideFile>,
+) -> Result<Built, Error> {
     if let Some(issue) = project.validate().first() {
         return Err(Error::Invalid(issue.to_string()));
     }
@@ -225,7 +234,7 @@ pub fn build_release(project: &Project, repo: &Path) -> Result<Built, Error> {
     }
 
     let mut by_path: BTreeMap<PackPath, [Option<Blob>; 3]> = BTreeMap::new();
-    for file in collect_overrides(repo, project)? {
+    for file in overrides {
         let slot = match file.scope {
             Scope::Common => 0,
             Scope::Client => 1,

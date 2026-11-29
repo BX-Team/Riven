@@ -53,10 +53,17 @@ fn group_default(project: &Project, entry: &Entry) -> bool {
 
 fn mrpack_link(entry: &Entry) -> Option<&str> {
     let url = entry.file.url.as_deref()?;
-    let host = url::Url::parse(url).ok()?.host_str()?.to_owned();
-    let hashes = &entry.file.hashes;
-    (MRPACK_HOSTS.contains(&host.as_str()) && hashes.sha1.is_some() && hashes.sha512.is_some())
-        .then_some(url)
+    mrpack_allows(url, &entry.file.hashes).then_some(url)
+}
+
+/// Whether a `.mrpack` may link a file at `url` rather than carry it.
+pub fn mrpack_allows(url: &str, hashes: &riven_format::Hashes) -> bool {
+    url::Url::parse(url)
+        .ok()
+        .and_then(|u| u.host_str().map(|h| MRPACK_HOSTS.contains(&h)))
+        .unwrap_or(false)
+        && hashes.sha1.is_some()
+        && hashes.sha512.is_some()
 }
 
 /// Whether `format` must embed `entry`'s bytes rather than link it.
@@ -161,11 +168,30 @@ pub fn export(
     bytes: &dyn Fn(&Entry) -> Result<Vec<u8>, String>,
     out: &Path,
 ) -> Result<Exported, Error> {
+    write(
+        format,
+        project,
+        collect_overrides(repo, project)?,
+        side,
+        bytes,
+        out,
+    )
+}
+
+/// Writes `project` as `format` to `out` with `overrides` as its non-content files.
+pub fn write(
+    format: Format,
+    project: &Project,
+    overrides: Vec<OverrideFile>,
+    side: Option<InstallSide>,
+    bytes: &dyn Fn(&Entry) -> Result<Vec<u8>, String>,
+    out: &Path,
+) -> Result<Exported, Error> {
     let mut archive = Archive::create(out)?;
     let side = effective_side(format, side);
     let mut report = Exported::default();
     let entries = selected(format, project, side);
-    let overrides: Vec<OverrideFile> = collect_overrides(repo, project)?
+    let overrides: Vec<OverrideFile> = overrides
         .into_iter()
         .filter(|f| wanted_override(f, side))
         .collect();

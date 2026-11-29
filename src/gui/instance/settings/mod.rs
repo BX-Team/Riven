@@ -1,39 +1,49 @@
-mod general;
+mod export;
+mod files;
 mod overrides;
+mod overview;
 mod pack;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, FontWeight, InteractiveElement as _,
-    IntoElement, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Window, div, px, relative,
+    IntoElement, ParentElement as _, Render, ScrollHandle, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px, relative,
 };
 use gpui_base::input::{InputEvent, InputState, TextareaState};
-use riven_format::{GameWindow, Instance};
+use gpui_base::slider::{SliderEvent, SliderState};
+use riven_format::{GameWindow, Instance, LaunchSettings};
 use riven_launch::instances::Instances;
 use riven_sync::remote;
 use rust_i18n::t;
 
+use crate::gui::common::labels;
 use crate::gui::common::session;
 use crate::gui::common::state::AppState;
+use crate::gui::settings::launch::{self as launch_settings, EnvRow};
 use crate::gui::widgets::dialog;
 use crate::gui::widgets::java_picker::JavaPicker;
-use crate::gui::widgets::memory_slider::MemorySlider;
+use crate::gui::widgets::tiles;
+use export::ExportPanel;
+use files::FilesPanel;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{self, Button, IconName, W_SEMIBOLD, h_flex, icon, motion, v_flex};
-use pack::PackPanel;
-use pack::Remote;
+use pack::{PackPanel, Remote};
 
-const WIDTH: f32 = 940.;
-const NAV_WIDTH: f32 = 210.;
+const WIDTH: f32 = 980.;
+const HEIGHT: f32 = 700.;
+const NAV_WIDTH: f32 = 236.;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
-    General,
+    Overview,
     Pack,
     /// Java, memory and JVM arguments.
     Java,
     /// The game window and launch commands.
     Launch,
+    Files,
+    Export,
 }
 
 impl Page {
@@ -42,7 +52,49 @@ impl Page {
         match self {
             Page::Java => &[Group::Java, Group::Memory, Group::JvmArgs],
             Page::Launch => &[Group::Window, Group::Commands],
-            Page::General | Page::Pack => &[],
+            _ => &[],
+        }
+    }
+
+    fn title(self) -> String {
+        match self {
+            Page::Overview => t!("instance_settings.overview"),
+            Page::Pack => t!("instance_settings.pack"),
+            Page::Java => t!("instance_settings.java_memory"),
+            Page::Launch => t!("instance_settings.launch"),
+            Page::Files => t!("instance_settings.files"),
+            Page::Export => t!("instance_settings.export"),
+        }
+        .into()
+    }
+
+    fn heading(self) -> String {
+        match self {
+            Page::Export => t!("instance_settings.export_title").into(),
+            page => page.title(),
+        }
+    }
+
+    fn subtitle(self) -> String {
+        match self {
+            Page::Overview => t!("instance_settings.overview_hint"),
+            Page::Pack => t!("instance_settings.pack_hint"),
+            Page::Java => t!("instance_settings.java_hint"),
+            Page::Launch => t!("instance_settings.launch_hint"),
+            Page::Files => t!("instance_settings.files_hint"),
+            Page::Export => t!("instance_settings.export_hint"),
+        }
+        .into()
+    }
+
+    fn icon(self) -> IconName {
+        match self {
+            Page::Overview => IconName::LayoutGrid,
+            Page::Pack => IconName::Package,
+            Page::Java => IconName::Gauge,
+            Page::Launch => IconName::Play,
+            Page::Files => IconName::Folder,
+            Page::Export => IconName::Upload,
         }
     }
 }
@@ -56,28 +108,7 @@ enum Group {
     Commands,
 }
 
-enum Input {
-    Line(Entity<InputState>),
-    Area(Entity<TextareaState>),
-}
-
-impl Input {
-    fn value(&self, cx: &App) -> String {
-        match self {
-            Input::Line(s) => s.read(cx).value().trim().to_string(),
-            Input::Area(s) => s.read(cx).value().trim().to_string(),
-        }
-    }
-}
-
-/// One text field of an override group.
-struct Field {
-    group: Group,
-    label: SharedString,
-    input: Input,
-}
-
-/// The settings window of an instance: what it is, its pack, and its launch overrides.
+/// The settings window of an instance: what it is, its pack, its launch overrides, files and export.
 pub struct InstanceSettings {
     id: String,
     page: Page,
@@ -95,11 +126,28 @@ pub struct InstanceSettings {
     version_error: Option<SharedString>,
     icon_error: Option<SharedString>,
     java: Entity<JavaPicker>,
-    memory: Entity<MemorySlider>,
-    fields: Vec<Field>,
+    java_scroll: ScrollHandle,
+    /// The overridden most memory in MB, on a bar dragged like a slider.
+    memory: Entity<SliderState>,
+    /// The bar's value while it is dragged, saved on release.
+    memory_max: u32,
+    jvm_args: Entity<TextareaState>,
+    width: Entity<InputState>,
+    height: Entity<InputState>,
+    pre_launch: Entity<InputState>,
+    wrapper: Entity<InputState>,
+    post_exit: Entity<InputState>,
+    env: Vec<EnvRow>,
+    files: FilesPanel,
+    export: ExportPanel,
     /// A field was typed into since the last save; closing the dialog never blurs it.
     edited: bool,
     _subs: Vec<Subscription>,
+}
+
+/// The launcher's own launch settings, which an instance inherits until it overrides them.
+fn launcher(cx: &App) -> LaunchSettings {
+    AppState::global(cx).read(cx).settings.launch.clone()
 }
 
 impl InstanceSettings {
@@ -119,8 +167,7 @@ impl InstanceSettings {
             }
         });
         let from_pack = AppState::global(cx).read(cx).packs.contains_key(&id);
-        let global = AppState::global(cx).read(cx).settings.launch.clone();
-        let effective = instance.overrides.resolve(&global);
+        let effective = instance.overrides.resolve(&launcher(cx));
         let mut subs = Vec::new();
 
         let name = cx.new(|cx| InputState::new(window, cx).default_value(instance.name.clone()));
@@ -143,116 +190,89 @@ impl InstanceSettings {
         }));
 
         let view = cx.entity().downgrade();
-        let memory = {
-            let view = cx.entity().downgrade();
-            MemorySlider::new(
-                effective.memory,
-                move |m, cx| {
-                    let _ = view.update(cx, |this, cx| {
-                        if this.instance.overrides.memory.is_some() {
-                            this.instance.overrides.memory = Some(m);
-                            this.save(cx);
-                        }
-                    });
-                },
-                cx,
-            )
-        };
         let java = JavaPicker::new(
             SharedString::from(format!("java-{id}")),
             effective.java.clone(),
             riven_launch::java::required_major(&instance.minecraft),
             move |choice, cx| {
                 let _ = view.update(cx, |this, cx| {
-                    this.instance.overrides.java = Some(choice);
-                    this.save(cx);
+                    if this.instance.overrides.java.is_some() {
+                        this.instance.overrides.java = Some(choice);
+                        this.save(cx);
+                    }
                 });
             },
             cx,
         );
+        java.update(cx, |j, _| j.set_compact());
+
+        let memory_max = effective.memory.max;
+        let memory = cx.new(|_| {
+            SliderState::new()
+                .min(0.)
+                .max(launch_settings::memory_cap(memory_max) as f32)
+                .step(launch_settings::MEMORY_STEP as f32)
+                .default_value(memory_max as f32)
+        });
+        subs.push(cx.subscribe(&memory, |this, _, event: &SliderEvent, cx| {
+            let (SliderEvent::Change(v) | SliderEvent::Release(v)) = event;
+            let max = (v.end().round() as u32).max(launch_settings::MEMORY_STEP);
+            this.memory_max = max;
+            if let SliderEvent::Release(_) = event
+                && let Some(memory) = &mut this.instance.overrides.memory
+            {
+                memory.max = max;
+                memory.min = memory.min.min(max);
+                this.save(cx);
+            }
+            cx.notify();
+        }));
 
         let commands = &effective.commands;
-        let line = |value: String, window: &mut Window, cx: &mut Context<Self>| {
-            Input::Line(cx.new(|cx| InputState::new(window, cx).default_value(value)))
-        };
-        let specs: Vec<(Group, String, Input)> = vec![
-            (
-                Group::JvmArgs,
-                t!("settings.jvm_args").into(),
-                Input::Area(moonglass::textarea(
-                    effective.jvm_args.join(" "),
-                    (3, 12),
-                    window,
-                    cx,
-                )),
-            ),
-            (
-                Group::Window,
-                t!("settings.window_width").into(),
-                line(effective.window.width.to_string(), window, cx),
-            ),
-            (
-                Group::Window,
-                t!("settings.window_height").into(),
-                line(effective.window.height.to_string(), window, cx),
-            ),
-            (
-                Group::Commands,
-                t!("instance_settings.pre_launch").into(),
-                Input::Area(moonglass::textarea(
-                    commands.pre_launch.clone().unwrap_or_default(),
-                    (3, 12),
-                    window,
-                    cx,
-                )),
-            ),
-            (
-                Group::Commands,
-                t!("instance_settings.post_exit").into(),
-                Input::Area(moonglass::textarea(
-                    commands.post_exit.clone().unwrap_or_default(),
-                    (3, 12),
-                    window,
-                    cx,
-                )),
-            ),
-            (
-                Group::Commands,
-                t!("settings.wrapper").into(),
-                line(commands.wrapper.clone().unwrap_or_default(), window, cx),
-            ),
-            (
-                Group::Commands,
-                t!("settings.env").into(),
-                Input::Area(moonglass::textarea(
-                    crate::gui::settings::launch::env_text(&commands.env),
-                    (3, 12),
-                    window,
-                    cx,
-                )),
-            ),
-        ];
-        let mut fields = Vec::new();
-        for (group, label, input) in specs {
-            let sub = match &input {
-                Input::Line(s) => cx.subscribe(s, |this, _, event, cx| match event {
-                    InputEvent::Change => this.edited = true,
-                    InputEvent::Blur | InputEvent::PressEnter { .. } => this.store_fields(cx),
-                    _ => {}
-                }),
-                Input::Area(s) => cx.subscribe(s, |this, _, event, cx| match event {
-                    InputEvent::Change => this.edited = true,
-                    InputEvent::Blur => this.store_fields(cx),
-                    _ => {}
-                }),
-            };
-            subs.push(sub);
-            fields.push(Field {
-                group,
-                label: label.into(),
-                input,
+        let jvm_args = moonglass::textarea(effective.jvm_args.join(" "), (2, 8), window, cx);
+        subs.push(cx.subscribe(&jvm_args, |this, _, event, cx| match event {
+            InputEvent::Change => this.edited = true,
+            InputEvent::Blur => this.store_fields(cx),
+            _ => {}
+        }));
+        let mut line = |value: String, hint: Option<String>, cx: &mut Context<Self>| {
+            let input = cx.new(|cx| {
+                let state = InputState::new(window, cx).default_value(value);
+                match hint {
+                    Some(hint) => state.placeholder(hint),
+                    None => state,
+                }
             });
-        }
+            subs.push(cx.subscribe(&input, |this, _, event, cx| match event {
+                InputEvent::Change => {
+                    this.edited = true;
+                    cx.notify();
+                }
+                InputEvent::Blur | InputEvent::PressEnter { .. } => this.store_fields(cx),
+                _ => {}
+            }));
+            input
+        };
+        let width = line(effective.window.width.to_string(), None, cx);
+        let height = line(effective.window.height.to_string(), None, cx);
+        let opt = |v: &Option<String>| v.clone().unwrap_or_default();
+        let pre_launch = line(
+            opt(&commands.pre_launch),
+            Some("./sync-config.sh".into()),
+            cx,
+        );
+        let wrapper = line(
+            opt(&commands.wrapper),
+            Some("mangohud gamemoderun".into()),
+            cx,
+        );
+        let post_exit = line(opt(&commands.post_exit), Some("./backup.sh".into()), cx);
+        let env = commands
+            .env
+            .iter()
+            .map(|(k, v)| EnvRow::new(k, v, Self::store_fields, window, cx))
+            .collect();
+
         let pack = riven_sync::install::load_state(&store.game_dir(&id))
             .ok()
             .flatten()
@@ -271,9 +291,17 @@ impl InstanceSettings {
                 this.write(cx);
             }
         }));
+        subs.push(cx.observe(&AppState::global(cx), |_, _, cx| cx.notify()));
+        let export = ExportPanel::new(
+            instance.name.clone(),
+            pack.as_ref()
+                .map_or_else(|| "1.0.0".to_owned(), |p| p.state.version.clone()),
+            window,
+            cx,
+        );
         let mut view = Self {
             id,
-            page: Page::General,
+            page: Page::Overview,
             pack,
             store,
             instance,
@@ -286,8 +314,18 @@ impl InstanceSettings {
             version_error: None,
             icon_error: None,
             java,
+            java_scroll: ScrollHandle::new(),
             memory,
-            fields,
+            memory_max,
+            jvm_args,
+            width,
+            height,
+            pre_launch,
+            wrapper,
+            post_exit,
+            env,
+            files: FilesPanel::default(),
+            export,
             edited: false,
             _subs: subs,
         };
@@ -295,6 +333,7 @@ impl InstanceSettings {
             view.load_releases(cx);
             view.load_builds(cx);
         }
+        view.measure(cx);
         view
     }
 
@@ -305,27 +344,28 @@ impl InstanceSettings {
     }
 
     fn read_fields(&mut self, cx: &App) {
-        let number = |s: &str, fallback: u32| s.parse().unwrap_or(fallback);
-        let args = self.texts(Group::JvmArgs, cx);
-        let window = self.texts(Group::Window, cx);
-        let commands = self.texts(Group::Commands, cx);
+        let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_string();
+        let number =
+            |input: &Entity<InputState>, fallback: u32| text(input).parse().unwrap_or(fallback);
+        let opt = |input: &Entity<InputState>| Some(text(input)).filter(|s| !s.is_empty());
+        let args = self.jvm_args.read(cx).value().trim().to_string();
+        let env = launch_settings::env_of(&self.env, cx);
         let o = &mut self.instance.overrides;
         if o.jvm_args.is_some() {
-            o.jvm_args = Some(args[0].split_whitespace().map(str::to_owned).collect());
+            o.jvm_args = Some(args.split_whitespace().map(str::to_owned).collect());
         }
         if let Some(current) = o.window {
             o.window = Some(GameWindow {
-                width: number(&window[0], current.width),
-                height: number(&window[1], current.height),
+                width: number(&self.width, current.width),
+                height: number(&self.height, current.height),
                 fullscreen: current.fullscreen,
             });
         }
         if let Some(current) = &mut o.commands {
-            let opt = |s: &String| (!s.is_empty()).then(|| s.clone());
-            current.pre_launch = opt(&commands[0]);
-            current.post_exit = opt(&commands[1]);
-            current.wrapper = opt(&commands[2]);
-            current.env = crate::gui::settings::launch::parse_env(&commands[3]);
+            current.pre_launch = opt(&self.pre_launch);
+            current.post_exit = opt(&self.post_exit);
+            current.wrapper = opt(&self.wrapper);
+            current.env = env;
         }
     }
 
@@ -352,102 +392,182 @@ impl InstanceSettings {
         AppState::global(cx).update(cx, |s, cx| s.save_instance(&id, &instance, cx));
     }
 
-    fn pages(&self) -> Vec<(Page, SharedString)> {
-        let mut pages = vec![(Page::General, t!("instance_settings.general").into())];
+    fn pages(&self) -> Vec<Page> {
+        let mut pages = vec![Page::Overview];
         if self.pack.is_some() {
-            pages.push((Page::Pack, t!("instance_settings.pack").into()));
+            pages.push(Page::Pack);
         }
-        pages.extend([
-            (Page::Java, t!("instance_settings.java").into()),
-            (Page::Launch, t!("instance_settings.launch").into()),
-        ]);
+        pages.extend([Page::Java, Page::Launch, Page::Files, Page::Export]);
         pages
     }
 
     fn show(&mut self, page: Page, cx: &mut Context<Self>) {
         self.page = page;
-        if page == Page::Pack
-            && self
-                .pack
-                .as_ref()
-                .is_some_and(|p| matches!(p.remote, Remote::Unchecked))
-        {
-            self.check_pack(cx);
+        match page {
+            Page::Pack
+                if self
+                    .pack
+                    .as_ref()
+                    .is_some_and(|p| matches!(p.remote, Remote::Unchecked)) =>
+            {
+                self.check_pack(cx)
+            }
+            Page::Files => self.measure(cx),
+            Page::Export => self.scan_export(cx),
+            _ => {}
         }
         cx.notify();
     }
 
-    fn render_nav(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn busy(&self, cx: &App) -> bool {
+        AppState::global(cx)
+            .read(cx)
+            .sessions
+            .get(&self.id)
+            .is_some_and(session::Session::busy)
+    }
+
+    /// What a page's row says on its right: the pack's version, own settings, the size on disk.
+    fn nav_hint(&self, page: Page, cx: &App) -> Option<(String, bool)> {
+        match page {
+            Page::Pack => {
+                let pack = self.pack.as_ref()?;
+                let update = AppState::global(cx)
+                    .read(cx)
+                    .pack_updates
+                    .contains_key(&self.id)
+                    || pack.newer(cx, &self.id).is_some();
+                Some(if update {
+                    (t!("instance_settings.nav_update").into(), true)
+                } else {
+                    (pack.state.version.clone(), false)
+                })
+            }
+            Page::Java | Page::Launch => {
+                let n = page
+                    .groups()
+                    .iter()
+                    .filter(|g| self.is_overridden(**g))
+                    .count();
+                (n > 0).then(|| (t!("instance_settings.nav_own", n = n).into(), true))
+            }
+            Page::Files => self.files.total.map(|n| (labels::human_size(n), false)),
+            _ => None,
+        }
+    }
+
+    fn render_nav(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let c = cx.theme().colors;
-        let rows = self
+        let icon_path = AppState::global(cx).read(cx).icons.get(&self.id).cloned();
+        let rows: Vec<AnyElement> = self
             .pages()
             .into_iter()
-            .enumerate()
-            .map(|(i, (page, label))| {
+            .map(|page| {
                 let on = self.page == page;
-                let overridden = page.groups().iter().any(|g| self.is_overridden(*g));
-                h_flex()
-                    .id(("settings-page", i))
-                    .h(px(32.))
-                    .px(px(10.))
-                    .gap(px(8.))
-                    .rounded(px(6.))
-                    .cursor_pointer()
-                    .map(|r| {
-                        if on {
-                            r.bg(c.sel).font_weight(W_SEMIBOLD).text_color(c.text)
-                        } else {
-                            r.text_color(c.text2).hover(|s| s.bg(c.row))
-                        }
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| this.show(page, cx)))
-                    .child(div().flex_1().truncate().child(label))
-                    .when(overridden, |r| {
-                        r.child(div().size(px(6.)).rounded_full().bg(c.accent))
-                    })
-            });
+                let hint = self.nav_hint(page, cx);
+                crate::gui::shell::app::nav_row(
+                    SharedString::from(format!("instance-page-{}", page as u8)),
+                    on,
+                    window,
+                    cx,
+                )
+                .h(px(32.))
+                .gap(px(10.))
+                .text_color(if on { c.text } else { c.text2 })
+                .when(on, |r| r.font_weight(W_SEMIBOLD))
+                .child(
+                    icon(page.icon(), if on { c.text } else { c.muted })
+                        .size(px(15.))
+                        .flex_none(),
+                )
+                .child(div().flex_1().truncate().child(page.title()))
+                .when_some(hint, |row, (hint, accent)| {
+                    row.child(
+                        div()
+                            .flex_none()
+                            .text_size(px(11.))
+                            .font_weight(FontWeight::NORMAL)
+                            .text_color(if accent { c.accent } else { c.muted })
+                            .child(hint),
+                    )
+                })
+                .on_click(cx.listener(move |this, _, _, cx| this.show(page, cx)))
+                .into_any_element()
+            })
+            .collect();
+        let selected = self.pages().iter().position(|p| *p == self.page);
+        let version = match &self.instance.loader {
+            Some(l) => format!(
+                "{} · {}",
+                self.instance.minecraft,
+                labels::loader_display(l.kind)
+            ),
+            None => format!("{} · {}", self.instance.minecraft, t!("instance.vanilla")),
+        };
         v_flex()
             .w(px(NAV_WIDTH))
             .flex_none()
             .h_full()
-            .p(px(10.))
-            .gap(px(2.))
-            .rounded_l(px(12.))
-            .bg(c.bg)
+            .pt(px(16.))
+            .px(px(10.))
+            .pb(px(12.))
+            .bg(c.panel)
             .border_r_1()
             .border_color(c.border)
             .child(
-                div()
-                    .px(px(10.))
-                    .pt(px(6.))
-                    .pb(px(10.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_size(px(15.))
-                    .truncate()
-                    .child(self.instance.name.clone()),
+                h_flex()
+                    .gap(px(10.))
+                    .px(px(6.))
+                    .pb(px(16.))
+                    .child(tiles::instance_tile(
+                        &self.instance.name,
+                        icon_path.as_ref(),
+                        40.,
+                        9.,
+                        cx,
+                    ))
+                    .child(
+                        v_flex()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_size(px(14.))
+                                    .truncate()
+                                    .child(self.instance.name.clone()),
+                            )
+                            .child(
+                                div()
+                                    .mt(px(2.))
+                                    .text_size(px(12.))
+                                    .text_color(c.muted)
+                                    .truncate()
+                                    .child(version),
+                            ),
+                    ),
             )
-            .children(rows)
+            .child(motion::highlighted(
+                "instance-settings-nav",
+                v_flex().gap(px(2.)),
+                rows,
+                selected,
+                |d| d.rounded(px(6.)).bg(c.sel),
+                window,
+                cx,
+            ))
             .child(div().flex_1())
-            .child(self.render_delete(cx))
+            .child(self.render_delete(window, cx))
             .into_any_element()
     }
 
     /// Deleting sits apart at the bottom of the side bar, away from everyday settings.
-    fn render_delete(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn render_delete(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let c = cx.theme().colors;
         let danger = moonglass::theme::danger();
-        let busy = AppState::global(cx)
-            .read(cx)
-            .sessions
-            .get(&self.id)
-            .is_some_and(session::Session::busy);
+        let busy = self.busy(cx);
         let (id, name) = (self.id.clone(), self.instance.name.clone());
-        h_flex()
-            .id("instance-delete")
+        crate::gui::shell::app::nav_row("instance-delete", false, window, cx)
             .h(px(32.))
-            .px(px(10.))
-            .gap(px(8.))
-            .rounded(px(6.))
             .text_color(if busy { c.muted } else { danger })
             .child(icon(IconName::Trash, if busy { c.muted } else { danger }).size(px(14.)))
             .child(t!("instance.delete").to_string())
@@ -455,11 +575,49 @@ impl InstanceSettings {
                 if busy {
                     row.tooltip(moonglass::tooltip(t!("instance.delete_running").into()))
                 } else {
-                    row.cursor_pointer()
-                        .hover(move |s| s.bg(danger.opacity(0.12)))
+                    row.hover(move |s| s.bg(danger.opacity(0.12)))
                         .on_click(move |_, _, cx| confirm_delete(id.clone(), name.clone(), cx))
                 }
             })
+            .into_any_element()
+    }
+
+    fn render_head(&self, cx: &mut Context<Self>) -> AnyElement {
+        let c = cx.theme().colors;
+        h_flex()
+            .flex_none()
+            .items_start()
+            .gap(px(12.))
+            .px(px(28.))
+            .pt(px(20.))
+            .pb(px(14.))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .text_size(px(20.))
+                            .child(self.page.heading()),
+                    )
+                    .child(
+                        div()
+                            .mt(px(4.))
+                            .text_color(c.muted)
+                            .line_height(relative(1.45))
+                            .child(self.page.subtitle()),
+                    ),
+            )
+            .child(
+                Button::new("settings-close")
+                    .ghost()
+                    .icon(IconName::Close)
+                    .tooltip(t!("common.close"))
+                    .on_click(|_, _, cx| {
+                        AppState::global(cx).update(cx, |s, cx| s.close_modal(cx))
+                    }),
+            )
             .into_any_element()
     }
 }
@@ -479,92 +637,27 @@ pub fn confirm_delete(id: String, name: String, cx: &mut App) {
 
 impl Render for InstanceSettings {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let c = cx.theme().colors;
-        let height = (f32::from(window.viewport_size().height) - 120.).clamp(320., 640.);
-        let global = AppState::global(cx).read(cx).settings.launch.clone();
-        let (title, hint): (SharedString, Option<SharedString>) = match self.page {
-            Page::General => (t!("instance_settings.general").into(), None),
-            Page::Pack => (
-                t!("instance_settings.pack").into(),
-                Some(t!("instance_settings.pack_hint").into()),
-            ),
-            Page::Java | Page::Launch => (
-                self.pages()
-                    .into_iter()
-                    .find(|(p, _)| *p == self.page)
-                    .map(|(_, l)| l)
-                    .unwrap_or_default(),
-                Some(t!("instance_settings.launch_hint").into()),
-            ),
-        };
+        let height = (f32::from(window.viewport_size().height) - 80.).clamp(360., HEIGHT);
         let body = match self.page {
-            Page::General => self.render_general(cx),
+            Page::Overview => self.render_overview(cx),
             Page::Pack => self.render_pack(cx),
-            page => {
-                let cards: Vec<AnyElement> = page
-                    .groups()
-                    .iter()
-                    .map(|&group| {
-                        self.render_group(group, Self::group_title(group), &global, cx)
-                            .into_any_element()
-                    })
-                    .collect();
-                v_flex().gap(px(12.)).children(cards).into_any_element()
-            }
+            Page::Java | Page::Launch => self.render_overrides(window, cx),
+            Page::Files => self.render_files(cx),
+            Page::Export => self.render_export(cx),
         };
-        let page_key = match self.page {
-            Page::General => 0usize,
-            Page::Pack => 1,
-            Page::Java => 2usize,
-            Page::Launch => 3,
-        };
+        let footer = (self.page == Page::Export).then(|| self.render_export_bar(cx));
         h_flex()
             .h(px(height))
             .items_start()
             .rounded(px(12.))
             .overflow_hidden()
-            .child(self.render_nav(cx))
+            .child(self.render_nav(window, cx))
             .child(
                 v_flex()
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .child(
-                        h_flex()
-                            .flex_none()
-                            .gap(px(12.))
-                            .px(px(22.))
-                            .pt(px(18.))
-                            .pb(px(12.))
-                            .child(
-                                v_flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .font_weight(FontWeight::BOLD)
-                                            .text_size(px(17.))
-                                            .child(title),
-                                    )
-                                    .when_some(hint, |col, hint| {
-                                        col.child(
-                                            div()
-                                                .text_color(c.muted)
-                                                .line_height(relative(1.5))
-                                                .child(hint),
-                                        )
-                                    }),
-                            )
-                            .child(
-                                Button::new("settings-close")
-                                    .ghost()
-                                    .icon(IconName::Close)
-                                    .tooltip(t!("common.close"))
-                                    .on_click(|_, _, cx| {
-                                        AppState::global(cx).update(cx, |s, cx| s.close_modal(cx))
-                                    }),
-                            ),
-                    )
+                    .child(self.render_head(cx))
                     .child(
                         div()
                             .id("instance-settings-page")
@@ -572,13 +665,14 @@ impl Render for InstanceSettings {
                             .min_h_0()
                             .overflow_y_scroll()
                             .child(motion::enter(
-                                ("settings-page-in", page_key),
-                                v_flex().px(px(22.)).pb(px(22.)).child(body),
+                                ("instance-settings-page-in", self.page as usize),
+                                v_flex().px(px(28.)).pt(px(4.)).pb(px(28.)).child(body),
                                 6.,
                                 window,
                                 cx,
                             )),
-                    ),
+                    )
+                    .children(footer),
             )
     }
 }

@@ -231,7 +231,8 @@ pub fn backup_before_update(
     Ok(worlds.len())
 }
 
-fn is_update_copy(path: &Path) -> bool {
+/// Whether a backup was made by Riven before a pack update.
+pub fn is_update_copy(path: &Path) -> bool {
     path.file_stem()
         .and_then(|s| s.to_str())
         .is_some_and(|s| s.ends_with(UPDATE_MARK))

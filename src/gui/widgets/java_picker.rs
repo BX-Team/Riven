@@ -118,6 +118,11 @@ impl JavaPicker {
         &self.choice
     }
 
+    /// The major the game needs, when the picker knows its Minecraft.
+    pub fn required(&self) -> Option<u32> {
+        self.required
+    }
+
     /// Every choice the list or dropdown offers, in order.
     pub fn entries(&self, installs: &[JavaInstall]) -> Vec<Entry> {
         let mut out = vec![Entry {

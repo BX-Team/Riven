@@ -35,3 +35,13 @@ pub async fn files(name: impl Into<String>, extensions: &[&str], multiple: bool)
             .collect()
     }
 }
+
+/// The system save dialog for a file of `extension`, suggesting `file_name`; none when cancelled.
+pub async fn save(name: impl Into<String>, extension: &str, file_name: &str) -> Option<PathBuf> {
+    rfd::AsyncFileDialog::new()
+        .add_filter(name, &[extension])
+        .set_file_name(file_name)
+        .save_file()
+        .await
+        .map(|f| f.path().to_owned())
+}

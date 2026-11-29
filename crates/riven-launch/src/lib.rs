@@ -72,6 +72,8 @@ pub enum LaunchError {
     Upload(String),
     #[error("cannot read another launcher's instances: {0}")]
     Foreign(String),
+    #[error("cannot export: {0}")]
+    Export(String),
     #[error("not a pack archive: {0}")]
     BadArchive(String),
     #[error("`{0}` was not added by the player")]
@@ -153,12 +155,6 @@ pub fn dir_size(path: &Path) -> u64 {
             _ => 0,
         })
         .sum()
-}
-
-/// Whether `command` is an executable on `PATH`.
-pub fn on_path(command: &str) -> bool {
-    std::env::var_os("PATH")
-        .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(command).is_file()))
 }
 
 /// The current UTC time as RFC 3339, `2026-10-07T14:03:00Z`.

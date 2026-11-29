@@ -291,7 +291,7 @@ impl SettingsView {
             .env
             .clone()
             .into_iter()
-            .map(|(name, value)| EnvRow::new(&name, &value, window, cx))
+            .map(|(name, value)| EnvRow::new(&name, &value, Self::save_env, window, cx))
             .collect();
         subs.push(
             cx.observe_in(&AppState::global(cx), window, |this, _, window, cx| {
@@ -381,6 +381,11 @@ impl SettingsView {
     pub fn reset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.search.update(cx, |s, cx| s.set_value("", window, cx));
         self.open(Page::General, cx);
+    }
+
+    /// Opens the Game page, where an instance's inherited launch settings come from.
+    pub fn open_game(&mut self, cx: &mut Context<Self>) {
+        self.open(Page::Game, cx);
     }
 
     fn open(&mut self, page: Page, cx: &mut Context<Self>) {
@@ -679,7 +684,7 @@ pub(crate) fn card(radius: f32, rows: Vec<AnyElement>, cx: &App) -> Div {
 }
 
 /// A setting: its title, an optional explanation under it, and its control on the right.
-pub(super) fn row(
+pub(crate) fn row(
     title: impl Into<SharedString>,
     hint: Option<SharedString>,
     control: impl IntoElement,
@@ -703,7 +708,11 @@ pub(super) fn row(
 }
 
 /// A titled group of settings: its heading over its card.
-fn section(title: impl Into<SharedString>, card: impl IntoElement, cx: &App) -> AnyElement {
+pub(crate) fn section(
+    title: impl Into<SharedString>,
+    card: impl IntoElement,
+    cx: &App,
+) -> AnyElement {
     v_flex()
         .gap(px(8.))
         .child(
@@ -718,7 +727,7 @@ fn section(title: impl Into<SharedString>, card: impl IntoElement, cx: &App) -> 
 }
 
 /// The bold title inside a card that has no heading over it.
-fn card_title(text: impl Into<SharedString>) -> Div {
+pub(crate) fn card_title(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(14.))
         .font_weight(W_SEMIBOLD)
@@ -726,8 +735,8 @@ fn card_title(text: impl Into<SharedString>) -> Div {
 }
 
 /// A few mutually exclusive choices side by side, in a sunken frame.
-fn segmented(
-    id: &'static str,
+pub(crate) fn segmented(
+    id: impl Into<gpui::ElementId>,
     labels: Vec<SharedString>,
     selected: usize,
     on_select: impl Fn(usize, &mut Window, &mut App) + 'static,
@@ -744,7 +753,7 @@ fn segmented(
 }
 
 /// A checkbox with its label, all of it clickable.
-fn checkbox(
+pub(crate) fn checkbox(
     id: impl Into<gpui::ElementId>,
     checked: bool,
     label: impl IntoElement,
@@ -785,7 +794,7 @@ fn checkbox(
 }
 
 /// Text that acts as a link: accent-colored, opens what `on_click` does.
-fn link(
+pub(crate) fn link(
     id: impl Into<gpui::ElementId>,
     text: impl Into<SharedString>,
     on_click: impl Fn(&mut Window, &mut App) + 'static,

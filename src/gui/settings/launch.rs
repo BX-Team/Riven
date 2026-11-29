@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -7,8 +8,9 @@ use gpui::{
     Subscription, Window, div, px, relative,
 };
 use gpui_base::input::{InputEvent, InputState};
+use gpui_base::slider::SliderState;
 use gpui_base::{Slider, SliderIndicator, SliderTrack};
-use riven_format::{JavaChoice, Settings as Prefs};
+use riven_format::{GameWindow, JavaChoice, Settings as Prefs};
 use rust_i18n::t;
 
 use super::{SettingsView, card, card_title, edge, prefs, write};
@@ -16,7 +18,7 @@ use crate::gui::common::labels;
 use crate::gui::common::runtime;
 use crate::gui::common::session::Session;
 use crate::gui::common::state::AppState;
-use crate::gui::widgets::java_picker;
+use crate::gui::widgets::java_picker::{self, JavaPicker};
 use crate::gui::widgets::memory_slider::amount;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
@@ -67,15 +69,452 @@ fn scale(cap: u32, tick: u32, mono: SharedString, cx: &App) -> impl IntoElement 
 }
 
 /// The memory bar moves in half-gigabyte steps.
-pub(super) const MEMORY_STEP: u32 = 512;
+pub(crate) const MEMORY_STEP: u32 = 512;
 
 /// The top of the memory bar: the installed memory in whole gigabytes, or more if already set higher.
-pub(super) fn memory_cap(max: u32) -> u32 {
+pub(crate) fn memory_cap(max: u32) -> u32 {
     riven_launch::java::total_memory_mb()
         .map(|t| t / 1024 * 1024)
         .unwrap_or(32 * 1024)
         .max(max)
         .max(MEMORY_STEP * 4)
+}
+
+/// The memory bar dragged to set the most memory, its scale, and a warning past half the RAM.
+pub(crate) fn memory_bar(
+    key: &str,
+    slider: &Entity<SliderState>,
+    max: u32,
+    min: u32,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let c = cx.theme().colors;
+    let mono = cx.theme().mono.clone();
+    let installed = riven_launch::java::total_memory_mb();
+    let cap = memory_cap(max);
+    let share = |mb: f32| relative(mb / cap as f32);
+    // The value moves in steps; the fill glides between them.
+    let shown = motion::glide(
+        SharedString::from(format!("{key}-fill")),
+        max as f32,
+        window,
+        cx,
+    );
+    // Ticks at whole gigabytes, a quarter of the bar apart: 8, 16, 24 for 31 GB.
+    let tick = (cap / 4 + 512) / 1024 * 1024;
+    let bar = Slider::new(slider)
+        .w_full()
+        .accessibility_label(t!("settings.memory_max").to_string())
+        .child(
+            SliderTrack::new(slider)
+                .w_full()
+                .h(px(30.))
+                .cursor_ew_resize()
+                .child(
+                    SliderIndicator::new(slider)
+                        .relative()
+                        .size_full()
+                        .rounded(px(8.))
+                        .border_1()
+                        .border_color(edge(cx))
+                        .bg(c.panel)
+                        .overflow_hidden()
+                        .child(
+                            div()
+                                .absolute()
+                                .left_0()
+                                .top_0()
+                                .bottom_0()
+                                .w(share(shown))
+                                .rounded_l(px(7.))
+                                .bg(c.accent.opacity(0.22))
+                                .border_r_2()
+                                .border_color(c.accent),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .left_0()
+                                .top_0()
+                                .bottom_0()
+                                .w(share(min.min(max) as f32))
+                                .rounded_l(px(7.))
+                                .bg(c.accent.opacity(0.4)),
+                        ),
+                ),
+        );
+    v_flex()
+        .gap(px(14.))
+        .child(bar)
+        .child(scale(cap, tick, mono, cx))
+        .when(installed.is_some_and(|t| max > t / 2), |col| {
+            col.child(
+                h_flex()
+                    .gap(px(8.))
+                    .text_size(px(12.))
+                    .text_color(c.warn)
+                    .child(icon(IconName::Alert, c.warn).size(px(14.)))
+                    .child(t!("settings.memory_warn").to_string()),
+            )
+        })
+        .into_any_element()
+}
+
+/// Removes a Java runtime Riven downloaded, by its folder name.
+pub(crate) type RemoveJava = Rc<dyn Fn(String, &mut App)>;
+
+pub(crate) fn rescan_button(id: &'static str, scanning: bool) -> Button {
+    Button::new(id)
+        .outline()
+        .size(ButtonSize::Xs)
+        .icon(IconName::Refresh)
+        .label(if scanning {
+            t!("java.scanning_short")
+        } else {
+            t!("java.rescan")
+        })
+        .disabled(scanning)
+        .on_click(|_, _, cx| java_picker::rescan(cx))
+}
+
+/// One Java of the list: its major on a badge, version, vendor and path; Riven's own ones can go.
+fn java_row(
+    key: &str,
+    ix: usize,
+    entry: java_picker::Entry,
+    picker: &Entity<JavaPicker>,
+    own: Option<&riven_launch::java::Downloaded>,
+    remove: Option<&RemoveJava>,
+    cx: &App,
+) -> AnyElement {
+    let c = cx.theme().colors;
+    let mono = cx.theme().mono.clone();
+    let playing = AppState::global(cx)
+        .read(cx)
+        .sessions
+        .values()
+        .any(Session::busy);
+    let (selected, required) = {
+        let p = picker.read(cx);
+        (p.choice() == &entry.choice, p.required())
+    };
+    let fits = match (entry.major, required) {
+        (Some(have), Some(need)) => Some(have == need),
+        _ => None,
+    };
+    let weak = picker.downgrade();
+    let choice = entry.choice.clone();
+    let badge = match (&entry.choice, entry.major) {
+        (JavaChoice::Auto, _) => "A".to_string(),
+        (_, Some(major)) => major.to_string(),
+        (_, None) => "?".to_string(),
+    };
+    let pick = h_flex()
+        .id(SharedString::from(format!("{key}-{ix}")))
+        .flex_1()
+        .min_w_0()
+        .gap(px(12.))
+        .cursor_pointer()
+        .on_click(move |_, _, cx| {
+            let choice = choice.clone();
+            let _ = weak.update(cx, |p, cx| p.select(choice, cx));
+        })
+        .child(
+            div()
+                .size(px(34.))
+                .flex_none()
+                .rounded(px(8.))
+                .border_1()
+                .flex()
+                .items_center()
+                .justify_center()
+                .font_family(mono.clone())
+                .font_weight(FontWeight::MEDIUM)
+                .map(|d| {
+                    if selected {
+                        d.bg(c.accent.opacity(0.22))
+                            .border_color(c.accent)
+                            .text_color(c.text)
+                    } else {
+                        d.bg(c.bg).border_color(edge(cx)).text_color(c.text2)
+                    }
+                })
+                .child(badge),
+        )
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    h_flex()
+                        .items_baseline()
+                        .gap(px(8.))
+                        .child(div().flex_none().font_weight(W_SEMIBOLD).child(entry.title))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(px(12.))
+                                .text_color(c.muted)
+                                .child(entry.vendor),
+                        ),
+                )
+                .child(
+                    div()
+                        .mt(px(3.))
+                        .truncate()
+                        .font_family(mono)
+                        .text_size(px(11.))
+                        .text_color(c.muted)
+                        .child(entry.detail),
+                ),
+        );
+    h_flex()
+        .id(SharedString::from(format!("{key}-row-{ix}")))
+        .flex_none()
+        .h(px(JAVA_ROW))
+        .gap(px(12.))
+        .px(px(10.))
+        .rounded(px(8.))
+        .map(|d| {
+            if selected {
+                d.bg(c.sel)
+            } else {
+                d.hover(|d| d.bg(c.row))
+            }
+        })
+        .when(fits == Some(false) && !selected, |d| d.opacity(0.6))
+        .child(pick)
+        .when_some(fits, |row, fits| {
+            let tone = if fits { c.ok } else { c.warn };
+            row.child(
+                div()
+                    .flex_none()
+                    .px(px(8.))
+                    .py(px(2.))
+                    .rounded(px(4.))
+                    .bg(tone.opacity(0.15))
+                    .text_size(px(11.))
+                    .text_color(tone)
+                    .child(if fits {
+                        t!("java.fits").to_string()
+                    } else {
+                        t!("java.needs", major = required.unwrap_or_default()).into()
+                    }),
+            )
+        })
+        .when_some(own.zip(remove), |row, (own, remove)| {
+            let name = own.name.clone();
+            let remove = remove.clone();
+            row.child(
+                div()
+                    .flex_none()
+                    .px(px(7.))
+                    .py(px(2.))
+                    .rounded(px(4.))
+                    .bg(c.sel)
+                    .text_size(px(11.))
+                    .text_color(c.text2)
+                    .child(
+                        t!("settings.java_own", size = labels::human_size(own.size)).to_string(),
+                    ),
+            )
+            .child(
+                Button::new(SharedString::from(format!("{key}-remove-{ix}")))
+                    .outline()
+                    .size(ButtonSize::Xs)
+                    .icon(IconName::Trash)
+                    .tooltip(t!("settings.remove_java"))
+                    .disabled(playing)
+                    .on_click(move |_, _, cx| remove(name.clone(), cx)),
+            )
+        })
+        .into_any_element()
+}
+
+/// Every Java `picker` offers as a list that scrolls past five rows; `remove` lets Riven's own go.
+pub(crate) fn java_list(
+    key: &str,
+    picker: &Entity<JavaPicker>,
+    scroll: &gpui::ScrollHandle,
+    own: &[riven_launch::java::Downloaded],
+    remove: Option<RemoveJava>,
+    cx: &App,
+) -> AnyElement {
+    let (installs, _) = java_picker::found(cx);
+    let entries = picker.read(cx).entries(&installs);
+    let rows: Vec<AnyElement> = entries
+        .into_iter()
+        .enumerate()
+        .map(|(i, entry)| {
+            let mine = match &entry.choice {
+                JavaChoice::Path { path } => own
+                    .iter()
+                    .find(|r| std::path::Path::new(path).starts_with(&r.path)),
+                JavaChoice::Auto => None,
+            };
+            java_row(key, i, entry, picker, mine, remove.as_ref(), cx)
+        })
+        .collect();
+    div()
+        .relative()
+        .mx(px(10.))
+        .child(
+            div()
+                .id(SharedString::from(format!("{key}-list")))
+                .max_h(px(JAVA_ROWS * JAVA_ROW + (JAVA_ROWS - 1.) * JAVA_GAP))
+                .overflow_y_scroll()
+                .contain_scroll(scroll)
+                .child(v_flex().gap(px(JAVA_GAP)).children(rows)),
+        )
+        .child(moonglass::scrollbar(scroll))
+        .into_any_element()
+}
+
+/// Saves a changed game window.
+pub(crate) type OnWindow = Rc<dyn Fn(GameWindow, &mut Window, &mut App)>;
+
+/// The pieces of a game window editor, for its card to lay out.
+pub(crate) struct WindowParts {
+    /// The window drawn to scale on a 1080p screen.
+    pub screen: AnyElement,
+    /// Ready sizes, then width × height.
+    pub size: AnyElement,
+    pub fullscreen: AnyElement,
+    /// The size or "Full screen", as the card's summary.
+    pub label: String,
+}
+
+/// A game window editor over the `width` and `height` fields; `game` is what is saved.
+pub(crate) fn window_parts(
+    key: &str,
+    width: &Entity<InputState>,
+    height: &Entity<InputState>,
+    game: GameWindow,
+    on_change: OnWindow,
+    window: &mut Window,
+    cx: &mut App,
+) -> WindowParts {
+    let c = cx.theme().colors;
+    let number = |field: &Entity<InputState>, fallback: u32| {
+        field.read(cx).value().trim().parse().unwrap_or(fallback)
+    };
+    let (w, h): (u32, u32) = (number(width, game.width), number(height, game.height));
+    let preset = WINDOW_SIZES.iter().position(|&size| size == (w, h));
+    let mut items: Vec<MenuItem> = WINDOW_SIZES
+        .iter()
+        .enumerate()
+        .map(|(i, (w, h))| MenuItem::new(i.to_string(), format!("{w} × {h}")))
+        .collect();
+    items.push(MenuItem::new(
+        "custom",
+        t!("settings.window_custom").to_string(),
+    ));
+    let (wf, hf, pick) = (width.clone(), height.clone(), on_change.clone());
+    let presets = Dropdown::new(
+        SharedString::from(format!("{key}-size")),
+        items,
+        Some(preset.map_or("custom".into(), |i| i.to_string()).into()),
+        move |v, window, cx| {
+            let Some(&(w, h)) = v.parse::<usize>().ok().and_then(|i| WINDOW_SIZES.get(i)) else {
+                return;
+            };
+            pick(
+                GameWindow {
+                    width: w,
+                    height: h,
+                    ..game
+                },
+                window,
+                cx,
+            );
+            wf.update(cx, |s, cx| s.set_value(w.to_string(), window, cx));
+            hf.update(cx, |s, cx| s.set_value(h.to_string(), window, cx));
+        },
+    )
+    .width(px(150.));
+    let full = game.fullscreen;
+    let (pw, ph) = if full {
+        (189., 105.)
+    } else {
+        (
+            (w as f32 / 1920.).min(1.) * 189.,
+            (h as f32 / 1080.).min(1.) * 105.,
+        )
+    };
+    let pw = motion::glide(SharedString::from(format!("{key}-pw")), pw, window, cx);
+    let ph = motion::glide(SharedString::from(format!("{key}-ph")), ph, window, cx);
+    let mono = cx.theme().mono.clone();
+    let size_field = |field: &Entity<InputState>| {
+        TextField::new(field)
+            .w(px(64.))
+            .disabled(full)
+            .font_family(mono.clone())
+    };
+    let screen = div()
+        .w(px(192.))
+        .h(px(108.))
+        .flex_none()
+        .rounded(px(6.))
+        .border_1()
+        .border_color(c.muted.opacity(0.5))
+        .bg(c.panel)
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            div()
+                .w(px(pw.max(12.)))
+                .h(px(ph.max(8.)))
+                .rounded(px(3.))
+                .border_1()
+                .border_color(c.accent)
+                .bg(c.accent.opacity(0.22)),
+        )
+        .into_any_element();
+    let label = if full {
+        t!("settings.window_full").to_string()
+    } else {
+        format!("{w} × {h}")
+    };
+    let size = h_flex()
+        .gap(px(6.))
+        .when(full, |row| row.opacity(0.4))
+        .child(presets)
+        .child(size_field(width))
+        .child(div().text_color(c.muted).child("×"))
+        .child(size_field(height))
+        .into_any_element();
+    let fullscreen = h_flex()
+        .gap(px(12.))
+        .child(
+            Switch::new(SharedString::from(format!("{key}-full")), full)
+                .large()
+                .accessible(t!("settings.window_fullscreen").to_string())
+                .on_change(move |v, window, cx| {
+                    on_change(
+                        GameWindow {
+                            fullscreen: v,
+                            ..game
+                        },
+                        window,
+                        cx,
+                    )
+                }),
+        )
+        .child(
+            div()
+                .font_weight(W_SEMIBOLD)
+                .child(t!("settings.window_fullscreen").to_string()),
+        )
+        .into_any_element();
+    WindowParts {
+        screen,
+        size,
+        fullscreen,
+        label,
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -100,7 +539,8 @@ pub(super) const FIELDS: [Text; 5] = [
 pub(super) const AREAS: [Text; 1] = [Text::JvmArgs];
 
 /// Window sizes offered before typing one: 480p, 720p, 900p and 1080p at 16:9.
-const WINDOW_SIZES: [(u32, u32); 4] = [(854, 480), (1280, 720), (1600, 900), (1920, 1080)];
+pub(crate) const WINDOW_SIZES: [(u32, u32); 4] =
+    [(854, 480), (1280, 720), (1600, 900), (1920, 1080)];
 
 impl Text {
     pub(super) fn read(self, s: &Prefs) -> String {
@@ -141,36 +581,20 @@ impl Text {
     }
 }
 
-/// Environment variables as a text field shows them, `NAME=value` a line.
-pub fn env_text(env: &BTreeMap<String, String>) -> String {
-    env.iter()
-        .map(|(k, v)| format!("{k}={v}"))
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-/// `NAME=value` lines; a line without a name before `=` is dropped.
-pub fn parse_env(text: &str) -> BTreeMap<String, String> {
-    text.lines()
-        .filter_map(|line| line.split_once('='))
-        .map(|(k, v)| (k.trim().to_owned(), v.trim().to_owned()))
-        .filter(|(k, _)| !k.is_empty() && !k.contains(char::is_whitespace))
-        .collect()
-}
-
-/// One environment variable of the Game page: its name and value fields.
-pub(super) struct EnvRow {
+/// One environment variable: its name and value fields, saved by its owner on blur or Enter.
+pub(crate) struct EnvRow {
     name: Entity<InputState>,
     value: Entity<InputState>,
     _subs: [Subscription; 2],
 }
 
 impl EnvRow {
-    pub(super) fn new(
+    pub(crate) fn new<V: 'static>(
         name: &str,
         value: &str,
+        save: fn(&mut V, &mut Context<V>),
         window: &mut Window,
-        cx: &mut Context<SettingsView>,
+        cx: &mut Context<V>,
     ) -> Self {
         let name = cx.new(|cx| {
             InputState::new(window, cx)
@@ -182,15 +606,16 @@ impl EnvRow {
                 .placeholder(t!("settings.env_value").to_string())
                 .default_value(value.to_owned())
         });
-        let save = |this: &mut SettingsView,
-                    _: Entity<InputState>,
-                    event: &InputEvent,
-                    cx: &mut Context<SettingsView>| {
-            if let InputEvent::Blur | InputEvent::PressEnter { .. } = event {
-                this.save_env(cx);
-            }
-        };
-        let subs = [cx.subscribe(&name, save), cx.subscribe(&value, save)];
+        let on_event =
+            move |this: &mut V, _: Entity<InputState>, event: &InputEvent, cx: &mut Context<V>| {
+                if let InputEvent::Blur | InputEvent::PressEnter { .. } = event {
+                    save(this, cx);
+                }
+            };
+        let subs = [
+            cx.subscribe(&name, on_event),
+            cx.subscribe(&value, on_event),
+        ];
         Self {
             name,
             value,
@@ -199,73 +624,76 @@ impl EnvRow {
     }
 }
 
-/// A Linux tool the game can start through.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Tweak {
-    MangoHud,
-    GameMode,
+/// The variables the rows hold; rows without a usable name are left out.
+pub(crate) fn env_of(rows: &[EnvRow], cx: &App) -> BTreeMap<String, String> {
+    rows.iter()
+        .filter_map(|row| {
+            let name = row.name.read(cx).value().trim().to_string();
+            let value = row.value.read(cx).value().to_string();
+            (!name.is_empty() && !name.contains(char::is_whitespace)).then_some((name, value))
+        })
+        .collect()
 }
 
-impl Tweak {
-    pub const ALL: [Tweak; 2] = [Tweak::MangoHud, Tweak::GameMode];
+/// Removes the environment variable row at an index.
+pub(crate) type RemoveEnv = Rc<dyn Fn(usize, &mut App)>;
 
-    fn command(self) -> &'static str {
-        match self {
-            Tweak::MangoHud => "mangohud",
-            Tweak::GameMode => "gamemoderun",
-        }
-    }
-
-    fn installed(self) -> bool {
-        static FOUND: std::sync::OnceLock<[bool; 2]> = std::sync::OnceLock::new();
-        FOUND.get_or_init(|| Tweak::ALL.map(|t| riven_launch::on_path(t.command())))[self as usize]
-    }
-
-    pub fn get(self, c: &riven_format::LaunchCommands) -> bool {
-        match self {
-            Tweak::MangoHud => c.mangohud,
-            Tweak::GameMode => c.gamemode,
-        }
-    }
-
-    pub fn set(self, c: &mut riven_format::LaunchCommands, on: bool) {
-        match self {
-            Tweak::MangoHud => c.mangohud = on,
-            Tweak::GameMode => c.gamemode = on,
-        }
-    }
-
-    pub fn title(self) -> String {
-        match self {
-            Tweak::MangoHud => t!("tweaks.mangohud"),
-            Tweak::GameMode => t!("tweaks.gamemode"),
-        }
-        .into()
-    }
-
-    /// Its switch, off and locked while the tool is not installed.
-    pub fn switch(self, scope: &str, c: &riven_format::LaunchCommands) -> Switch {
-        let installed = self.installed();
-        Switch::new(
-            SharedString::from(format!("{scope}-tweak-{}", self as u8)),
-            installed && self.get(c),
+/// The environment variables' heading with its Add button, then a row per variable.
+pub(crate) fn env_block(
+    key: &str,
+    rows: &[EnvRow],
+    on_add: impl Fn(&mut Window, &mut App) + 'static,
+    on_remove: RemoveEnv,
+    cx: &App,
+) -> gpui::Div {
+    let c = cx.theme().colors;
+    let mono = cx.theme().mono.clone();
+    v_flex()
+        .gap(px(8.))
+        .child(
+            h_flex()
+                .child(
+                    div()
+                        .flex_1()
+                        .font_weight(W_SEMIBOLD)
+                        .child(t!("settings.env").to_string()),
+                )
+                .child(
+                    Button::new(SharedString::from(format!("{key}-add-env")))
+                        .outline()
+                        .size(ButtonSize::Xs)
+                        .label(format!("+ {}", t!("settings.env_add")))
+                        .on_click(move |_, window, cx| on_add(window, cx)),
+                ),
         )
-        .disabled(!installed)
-        .accessible(self.title())
-    }
+        .children(rows.iter().enumerate().map(|(i, row)| {
+            let remove = on_remove.clone();
+            h_flex()
+                .gap(px(8.))
+                .child(
+                    TextField::new(&row.name)
+                        .w(px(220.))
+                        .font_family(mono.clone()),
+                )
+                .child(div().text_color(c.muted).child("="))
+                .child(
+                    TextField::new(&row.value)
+                        .flex_1()
+                        .font_family(mono.clone()),
+                )
+                .child(
+                    Button::new(SharedString::from(format!("{key}-remove-env-{i}")))
+                        .outline()
+                        .icon(IconName::Close)
+                        .tooltip(t!("settings.env_remove"))
+                        .on_click(move |_, _, cx| remove(i, cx)),
+                )
+        }))
 }
 
 impl SettingsView {
-    fn save_env(&mut self, cx: &mut Context<Self>) {
-        let env: BTreeMap<String, String> = self
-            .env
-            .iter()
-            .filter_map(|row| {
-                let name = row.name.read(cx).value().trim().to_string();
-                let value = row.value.read(cx).value().to_string();
-                (!name.is_empty() && !name.contains(char::is_whitespace)).then_some((name, value))
-            })
-            .collect();
+    pub(super) fn save_env(&mut self, cx: &mut Context<Self>) {
+        let env = env_of(&self.env, cx);
         write(cx, |s| s.launch.commands.env = env);
     }
 
@@ -300,62 +728,14 @@ impl SettingsView {
     /// The most memory as a big number over a bar dragged to change it, with the machine's total under it.
     fn memory_card(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let c = cx.theme().colors;
-        let mono = cx.theme().mono.clone();
         let (max, min) = (self.memory_max, prefs(cx).launch.memory.min);
         let installed = riven_launch::java::total_memory_mb();
-        let cap = memory_cap(max);
-        let share = |mb: f32| relative(mb / cap as f32);
-        // The value moves in steps; the fill glides between them.
-        let shown = motion::glide("settings-memory-fill", max as f32, window, cx);
         let strong = |text: String| {
             div()
                 .text_color(c.text)
                 .font_weight(FontWeight::BOLD)
                 .child(text)
         };
-        // Ticks at whole gigabytes, a quarter of the bar apart: 8, 16, 24 for 31 GB.
-        let tick = (cap / 4 + 512) / 1024 * 1024;
-        let bar = Slider::new(&self.memory)
-            .w_full()
-            .accessibility_label(t!("settings.memory_max").to_string())
-            .child(
-                SliderTrack::new(&self.memory)
-                    .w_full()
-                    .h(px(30.))
-                    .cursor_ew_resize()
-                    .child(
-                        SliderIndicator::new(&self.memory)
-                            .relative()
-                            .size_full()
-                            .rounded(px(8.))
-                            .border_1()
-                            .border_color(edge(cx))
-                            .bg(c.panel)
-                            .overflow_hidden()
-                            .child(
-                                div()
-                                    .absolute()
-                                    .left_0()
-                                    .top_0()
-                                    .bottom_0()
-                                    .w(share(shown))
-                                    .rounded_l(px(7.))
-                                    .bg(c.accent.opacity(0.22))
-                                    .border_r_2()
-                                    .border_color(c.accent),
-                            )
-                            .child(
-                                div()
-                                    .absolute()
-                                    .left_0()
-                                    .top_0()
-                                    .bottom_0()
-                                    .w(share(min.min(max) as f32))
-                                    .rounded_l(px(7.))
-                                    .bg(c.accent.opacity(0.4)),
-                            ),
-                    ),
-            );
         v_flex()
             .gap(px(14.))
             .px(px(20.))
@@ -406,171 +786,25 @@ impl SettingsView {
                             }),
                     ),
             )
-            .child(bar)
-            .child(scale(cap, tick, mono, cx))
-            .when(installed.is_some_and(|t| max > t / 2), |col| {
-                col.child(
-                    h_flex()
-                        .gap(px(8.))
-                        .text_size(px(12.))
-                        .text_color(c.warn)
-                        .child(icon(IconName::Alert, c.warn).size(px(14.)))
-                        .child(t!("settings.memory_warn").to_string()),
-                )
-            })
-            .into_any_element()
-    }
-
-    /// One Java of the list: its major on a badge, version, vendor and path; Riven's own ones can go.
-    fn java_row(
-        &self,
-        ix: usize,
-        entry: java_picker::Entry,
-        own: Option<&riven_launch::java::Downloaded>,
-        playing: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let c = cx.theme().colors;
-        let mono = cx.theme().mono.clone();
-        let selected = self.java.read(cx).choice() == &entry.choice;
-        let picker = self.java.downgrade();
-        let choice = entry.choice.clone();
-        let badge = match (&entry.choice, entry.major) {
-            (JavaChoice::Auto, _) => "A".to_string(),
-            (_, Some(major)) => major.to_string(),
-            (_, None) => "?".to_string(),
-        };
-        let pick = h_flex()
-            .id(SharedString::from(format!("java-{ix}")))
-            .flex_1()
-            .min_w_0()
-            .gap(px(12.))
-            .cursor_pointer()
-            .on_click(move |_, _, cx| {
-                let choice = choice.clone();
-                let _ = picker.update(cx, |p, cx| p.select(choice, cx));
-            })
-            .child(
-                div()
-                    .size(px(34.))
-                    .flex_none()
-                    .rounded(px(8.))
-                    .border_1()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .font_family(mono.clone())
-                    .font_weight(FontWeight::MEDIUM)
-                    .map(|d| {
-                        if selected {
-                            d.bg(c.accent.opacity(0.22))
-                                .border_color(c.accent)
-                                .text_color(c.text)
-                        } else {
-                            d.bg(c.bg).border_color(edge(cx)).text_color(c.text2)
-                        }
-                    })
-                    .child(badge),
-            )
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .child(
-                        h_flex()
-                            .items_baseline()
-                            .gap(px(8.))
-                            .child(div().flex_none().font_weight(W_SEMIBOLD).child(entry.title))
-                            .child(
-                                div()
-                                    .min_w_0()
-                                    .truncate()
-                                    .text_size(px(12.))
-                                    .text_color(c.muted)
-                                    .child(entry.vendor),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .mt(px(3.))
-                            .truncate()
-                            .font_family(mono)
-                            .text_size(px(11.))
-                            .text_color(c.muted)
-                            .child(entry.detail),
-                    ),
-            );
-        let view = cx.entity().downgrade();
-        h_flex()
-            .id(SharedString::from(format!("java-row-{ix}")))
-            .flex_none()
-            .h(px(JAVA_ROW))
-            .gap(px(12.))
-            .px(px(10.))
-            .rounded(px(8.))
-            .map(|d| {
-                if selected {
-                    d.bg(c.sel)
-                } else {
-                    d.hover(|d| d.bg(c.row))
-                }
-            })
-            .child(pick)
-            .when_some(own, |row, own| {
-                let name = own.name.clone();
-                row.child(
-                    div()
-                        .flex_none()
-                        .px(px(7.))
-                        .py(px(2.))
-                        .rounded(px(4.))
-                        .bg(c.sel)
-                        .text_size(px(11.))
-                        .text_color(c.text2)
-                        .child(
-                            t!("settings.java_own", size = labels::human_size(own.size))
-                                .to_string(),
-                        ),
-                )
-                .child(
-                    Button::new(SharedString::from(format!("remove-java-{ix}")))
-                        .outline()
-                        .size(ButtonSize::Xs)
-                        .icon(IconName::Trash)
-                        .tooltip(t!("settings.remove_java"))
-                        .disabled(playing)
-                        .on_click(move |_, _, cx| {
-                            let name = name.clone();
-                            let _ = view.update(cx, |this, cx| this.remove_runtime(name, cx));
-                        }),
-                )
-            })
+            .child(memory_bar(
+                "settings-memory",
+                &self.memory,
+                max,
+                min,
+                window,
+                cx,
+            ))
             .into_any_element()
     }
 
     fn java_card(&self, cx: &mut Context<Self>) -> AnyElement {
         let c = cx.theme().colors;
         let (installs, scanning) = java_picker::found(cx);
-        let playing = AppState::global(cx)
-            .read(cx)
-            .sessions
-            .values()
-            .any(Session::busy);
+        let view = cx.entity().downgrade();
+        let remove: RemoveJava = Rc::new(move |name, cx| {
+            let _ = view.update(cx, |this, cx| this.remove_runtime(name, cx));
+        });
         let own = self.runtimes.clone().unwrap_or_default();
-        let entries = self.java.read(cx).entries(&installs);
-        let rows: Vec<AnyElement> = entries
-            .into_iter()
-            .enumerate()
-            .map(|(i, entry)| {
-                let mine = match &entry.choice {
-                    JavaChoice::Path { path } => own
-                        .iter()
-                        .find(|r| std::path::Path::new(path).starts_with(&r.path)),
-                    JavaChoice::Auto => None,
-                };
-                self.java_row(i, entry, mine, playing, cx)
-            })
-            .collect();
         let head = h_flex()
             .gap(px(12.))
             .px(px(20.))
@@ -583,31 +817,7 @@ impl SettingsView {
                     .text_color(c.muted)
                     .child(t!("java.found", n = installs.len()).to_string()),
             )
-            .child(
-                Button::new("rescan-java")
-                    .outline()
-                    .size(ButtonSize::Xs)
-                    .icon(IconName::Refresh)
-                    .label(if scanning {
-                        t!("java.scanning_short")
-                    } else {
-                        t!("java.rescan")
-                    })
-                    .disabled(scanning)
-                    .on_click(|_, _, cx| java_picker::rescan(cx)),
-            );
-        let list = div()
-            .relative()
-            .mx(px(10.))
-            .child(
-                div()
-                    .id("java-list")
-                    .max_h(px(JAVA_ROWS * JAVA_ROW + (JAVA_ROWS - 1.) * JAVA_GAP))
-                    .overflow_y_scroll()
-                    .contain_scroll(&self.java_scroll)
-                    .child(v_flex().gap(px(JAVA_GAP)).children(rows)),
-            )
-            .child(moonglass::scrollbar(&self.java_scroll));
+            .child(rescan_button("rescan-java", scanning));
         let args = v_flex()
             .gap(px(8.))
             .px(px(20.))
@@ -635,7 +845,14 @@ impl SettingsView {
         card(12., vec![], cx)
             .overflow_hidden()
             .child(head)
-            .child(list)
+            .child(java_list(
+                "settings-java",
+                &self.java,
+                &self.java_scroll,
+                &own,
+                Some(remove),
+                cx,
+            ))
             .child(
                 div()
                     .px(px(20.))
@@ -648,115 +865,16 @@ impl SettingsView {
     }
 
     fn window_card(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let c = cx.theme().colors;
         let game = prefs(cx).launch.window;
-        let number = |kind: Text, fallback: u32| {
-            self.field(kind)
-                .read(cx)
-                .value()
-                .trim()
-                .parse()
-                .unwrap_or(fallback)
-        };
-        let (w, h): (u32, u32) = (
-            number(Text::Width, game.width),
-            number(Text::Height, game.height),
+        let parts = window_parts(
+            "settings-window",
+            self.field(Text::Width),
+            self.field(Text::Height),
+            game,
+            Rc::new(|w, _, cx| write(cx, |s| s.launch.window = w)),
+            window,
+            cx,
         );
-        let preset = WINDOW_SIZES.iter().position(|&size| size == (w, h));
-        let mut items: Vec<MenuItem> = WINDOW_SIZES
-            .iter()
-            .enumerate()
-            .map(|(i, (w, h))| MenuItem::new(i.to_string(), format!("{w} × {h}")))
-            .collect();
-        items.push(MenuItem::new(
-            "custom",
-            t!("settings.window_custom").to_string(),
-        ));
-        let (width, height) = (
-            self.field(Text::Width).clone(),
-            self.field(Text::Height).clone(),
-        );
-        let presets = Dropdown::new(
-            "window-size",
-            items,
-            Some(preset.map_or("custom".into(), |i| i.to_string()).into()),
-            move |v, window, cx| {
-                let Some(&(w, h)) = v.parse::<usize>().ok().and_then(|i| WINDOW_SIZES.get(i))
-                else {
-                    return;
-                };
-                write(cx, |s| {
-                    s.launch.window.width = w;
-                    s.launch.window.height = h;
-                });
-                width.update(cx, |s, cx| s.set_value(w.to_string(), window, cx));
-                height.update(cx, |s, cx| s.set_value(h.to_string(), window, cx));
-            },
-        )
-        .width(px(150.));
-        let full = game.fullscreen;
-        let (pw, ph) = if full {
-            (189., 105.)
-        } else {
-            (
-                (w as f32 / 1920.).min(1.) * 189.,
-                (h as f32 / 1080.).min(1.) * 105.,
-            )
-        };
-        let pw = motion::glide("settings-window-pw", pw, window, cx);
-        let ph = motion::glide("settings-window-ph", ph, window, cx);
-        let mono = cx.theme().mono.clone();
-        let size_field = |kind: Text| {
-            TextField::new(self.field(kind))
-                .w(px(64.))
-                .disabled(full)
-                .font_family(mono.clone())
-        };
-        let screen = div()
-            .w(px(192.))
-            .h(px(108.))
-            .flex_none()
-            .rounded(px(6.))
-            .border_1()
-            .border_color(c.muted.opacity(0.5))
-            .bg(c.panel)
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .w(px(pw.max(12.)))
-                    .h(px(ph.max(8.)))
-                    .rounded(px(3.))
-                    .border_1()
-                    .border_color(c.accent)
-                    .bg(c.accent.opacity(0.22)),
-            );
-        let label = if full {
-            t!("settings.window_full").to_string()
-        } else {
-            format!("{w} × {h}")
-        };
-        let size = h_flex()
-            .gap(px(6.))
-            .when(full, |row| row.opacity(0.4))
-            .child(presets)
-            .child(size_field(Text::Width))
-            .child(div().text_color(c.muted).child("×"))
-            .child(size_field(Text::Height));
-        let fullscreen = h_flex()
-            .gap(px(12.))
-            .child(
-                Switch::new("fullscreen", full)
-                    .large()
-                    .accessible(t!("settings.window_fullscreen").to_string())
-                    .on_change(|v, _, cx| write(cx, |s| s.launch.window.fullscreen = v)),
-            )
-            .child(
-                div()
-                    .font_weight(W_SEMIBOLD)
-                    .child(t!("settings.window_fullscreen").to_string()),
-            );
         h_flex()
             .gap(px(22.))
             .px(px(20.))
@@ -765,7 +883,7 @@ impl SettingsView {
             .border_1()
             .border_color(edge(cx))
             .bg(super::card_bg(cx))
-            .child(screen)
+            .child(parts.screen)
             .child(
                 v_flex()
                     .flex_1()
@@ -777,11 +895,11 @@ impl SettingsView {
                                 .mt(px(4.))
                                 .text_size(px(16.))
                                 .font_weight(W_SEMIBOLD)
-                                .child(label),
+                                .child(parts.label),
                         ),
                     )
-                    .child(size)
-                    .child(fullscreen),
+                    .child(parts.size)
+                    .child(parts.fullscreen),
             )
             .into_any_element()
     }
@@ -890,60 +1008,30 @@ impl SettingsView {
             )
             .into_any_element();
         let view = cx.entity().downgrade();
-        let env = v_flex()
-            .gap(px(8.))
-            .mt(px(18.))
-            .pt(px(14.))
-            .border_t_1()
-            .border_color(c.border)
-            .child(
-                h_flex()
-                    .child(
-                        div()
-                            .flex_1()
-                            .font_weight(W_SEMIBOLD)
-                            .child(t!("settings.env").to_string()),
-                    )
-                    .child(
-                        Button::new("add-env")
-                            .outline()
-                            .size(ButtonSize::Xs)
-                            .label(format!("+ {}", t!("settings.env_add")))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.env.push(EnvRow::new("", "", window, cx));
-                                cx.notify();
-                            })),
-                    ),
-            )
-            .children(self.env.iter().enumerate().map(|(i, row)| {
-                let view = view.clone();
-                h_flex()
-                    .gap(px(8.))
-                    .child(
-                        TextField::new(&row.name)
-                            .w(px(260.))
-                            .font_family(mono.clone()),
-                    )
-                    .child(div().text_color(c.muted).child("="))
-                    .child(
-                        TextField::new(&row.value)
-                            .flex_1()
-                            .font_family(mono.clone()),
-                    )
-                    .child(
-                        Button::new(SharedString::from(format!("remove-env-{i}")))
-                            .outline()
-                            .icon(IconName::Close)
-                            .tooltip(t!("settings.env_remove"))
-                            .on_click(move |_, _, cx| {
-                                let _ = view.update(cx, |this, cx| {
-                                    this.env.remove(i);
-                                    this.save_env(cx);
-                                    cx.notify();
-                                });
-                            }),
-                    )
-            }));
+        let added = view.clone();
+        let env = env_block(
+            "settings",
+            &self.env,
+            move |window, cx| {
+                let _ = added.update(cx, |this, cx| {
+                    this.env
+                        .push(EnvRow::new("", "", SettingsView::save_env, window, cx));
+                    cx.notify();
+                });
+            },
+            Rc::new(move |i, cx| {
+                let _ = view.update(cx, |this, cx| {
+                    this.env.remove(i);
+                    this.save_env(cx);
+                    cx.notify();
+                });
+            }),
+            cx,
+        )
+        .mt(px(18.))
+        .pt(px(14.))
+        .border_t_1()
+        .border_color(c.border);
         v_flex()
             .gap(px(4.))
             .px(px(20.))

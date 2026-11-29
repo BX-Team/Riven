@@ -107,7 +107,15 @@ impl RivenApp {
     fn sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let route = self.state.read(cx).route.clone();
         if route == Route::Settings && self.route != Route::Settings {
-            self.settings.update(cx, |s, cx| s.reset(window, cx));
+            let game = self
+                .state
+                .update(cx, |s, _| std::mem::take(&mut s.open_launch_settings));
+            self.settings.update(cx, |s, cx| {
+                s.reset(window, cx);
+                if game {
+                    s.open_game(cx);
+                }
+            });
         }
         self.route = route;
         if self.state.read(cx).route == Route::Developer && self.dev.is_none() {
@@ -634,7 +642,8 @@ impl Render for RivenApp {
                         cx,
                     ))
             })
-            .child(toasts)
+            // Dialogs are deferred at priority 10; toasts go over them, context menus (30) over both.
+            .child(gpui::deferred(toasts).with_priority(20))
             .when_some(invites, |root, invites| {
                 root.child(
                     div()

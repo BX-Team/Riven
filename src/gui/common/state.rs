@@ -57,6 +57,8 @@ pub struct AppState {
     pub update_checked: Option<(std::time::SystemTime, bool)>,
     /// An instance whose view should switch to its Worlds tab; the view clears it.
     pub show_worlds: Option<String>,
+    /// The settings should open on their Game page; the shell clears it.
+    pub open_launch_settings: bool,
 }
 
 /// A skin head saved earlier for an account, `<id>-<hash>.png`.
@@ -217,6 +219,7 @@ impl AppState {
             update: Default::default(),
             update_checked: None,
             show_worlds: None,
+            open_launch_settings: false,
         }
     }
 

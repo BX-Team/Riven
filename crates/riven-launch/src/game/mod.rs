@@ -62,6 +62,10 @@ pub enum Progress {
     Updated {
         version: String,
     },
+    /// A check of the pack's files ended; `files` were missing or changed and are back.
+    Repaired {
+        files: usize,
+    },
     /// The pack now ships these mods the player had added; their copies were removed.
     Replaced {
         names: Vec<String>,
@@ -355,6 +359,36 @@ pub async fn install_pack(
         }
         Check::UpToDate { .. } => Ok(()),
     }
+}
+
+/// Compares the pack's files on disk with the release and puts back what went missing or changed.
+pub async fn repair_pack(
+    store: &Instances,
+    id: &str,
+    backup_worlds: Option<usize>,
+    report: impl Fn(Progress) + Send + Sync + 'static,
+) -> Result<(), LaunchError> {
+    let report: Report = Arc::new(report);
+    let mut instance = store.load(id)?;
+    let game_dir = store.game_dir(id);
+    let request = Request {
+        recheck: true,
+        skip: crate::instances::own::pack_skips(&game_dir)?,
+        ..Request::default()
+    };
+    report(Progress::Stage(Stage::Pack));
+    let files = riven_sync::Store::default_location().ok_or(LaunchError::NoDir("data"))?;
+    let http = riven_sources::client();
+    let fixed = match update::check(&files, &http, &game_dir, &request).await? {
+        Check::Ready(pending) => {
+            let fixed = pending.planned.install.len() + pending.planned.remove.len();
+            apply(store, id, &mut instance, *pending, backup_worlds, &report).await?;
+            fixed
+        }
+        Check::UpToDate { .. } => 0,
+    };
+    report(Progress::Repaired { files: fixed });
+    Ok(())
 }
 
 /// Takes the Minecraft and loader versions a pack release asks for.

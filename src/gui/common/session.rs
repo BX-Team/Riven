@@ -108,7 +108,7 @@ impl Session {
                 self.notice = Some(rust_i18n::t!("launch.key_changed").into())
             }
             Progress::Installed { .. } => self.fresh = false,
-            Progress::Updated { .. } | Progress::Replaced { .. } => {}
+            Progress::Updated { .. } | Progress::Replaced { .. } | Progress::Repaired { .. } => {}
             Progress::Started { pid, played } => {
                 let now = Instant::now();
                 self.phase = Phase::Running {
@@ -188,6 +188,12 @@ impl AppState {
                                 }
                                 Progress::Replaced { names } => {
                                     Some(rust_i18n::t!("launch.replaced", names = names.join(", ")))
+                                }
+                                Progress::Repaired { files: 0 } => {
+                                    Some(rust_i18n::t!("launch.repaired_none"))
+                                }
+                                Progress::Repaired { files } => {
+                                    Some(rust_i18n::t!("launch.repaired", n = files))
                                 }
                                 _ => None,
                             });
@@ -504,6 +510,29 @@ impl AppState {
             (fresh, false),
             move |tx| async move {
                 game::install_pack(&store, &instance, request, backup_worlds, move |p| {
+                    let _ = tx.send(p);
+                })
+                .await
+            },
+            cx,
+        );
+    }
+
+    /// Checks an instance's pack files and puts back what went missing or changed.
+    pub fn repair_pack(&mut self, id: &str, cx: &mut Context<Self>) {
+        if self.sessions.get(id).is_some_and(Session::busy) {
+            return;
+        }
+        let Some(store) = self.store.clone() else {
+            return;
+        };
+        let backup_worlds = self.backup_worlds();
+        let instance = id.to_owned();
+        self.run_session(
+            id,
+            (false, false),
+            move |tx| async move {
+                game::repair_pack(&store, &instance, backup_worlds, move |p| {
                     let _ = tx.send(p);
                 })
                 .await
