@@ -277,11 +277,6 @@ pub fn instance_icon(bytes: &[u8]) -> Option<Vec<u8>> {
     png_thumbnail(bytes, INSTANCE_ICON_PX)
 }
 
-/// An image scaled down to a pack icon, which instances later shrink again.
-pub fn pack_icon(bytes: &[u8]) -> Option<Vec<u8>> {
-    png_thumbnail(bytes, 256)
-}
-
 /// The face of a skin with its hat layer on top, scaled up without blur, as PNG bytes.
 pub fn skin_head(skin: &[u8]) -> Option<Vec<u8>> {
     use image::imageops::{self, FilterType};

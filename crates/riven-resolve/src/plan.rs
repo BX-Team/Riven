@@ -559,34 +559,6 @@ impl<'a, S: Source, J: JarFetcher> Planner<'a, S, J> {
         Ok(self.finalize().await)
     }
 
-    /// Plans moving one Modrinth entry to `version`, older or newer than the one it has.
-    pub async fn switch(mut self, id: &str, version: &str) -> Result<Plan, ResolveError> {
-        let entry = self
-            .pack
-            .entry(id)
-            .ok_or_else(|| ResolveError::UnknownEntry(id.to_owned()))?
-            .clone();
-        let next = self.source.version(version).await?;
-        let info = self.source.project(&next.project).await?;
-        let mut new = self.build_entry(entry.id.clone(), &info, &next, entry.kind)?;
-        new.side = entry.side;
-        new.group = entry.group.clone();
-        new.update = entry.update;
-        new.reason = entry.reason;
-        new.disabled = entry.disabled;
-        let pending = vec![Pending {
-            parent: new.id.clone(),
-            side: new.side,
-            version: next,
-        }];
-        self.plan.update.push((entry, new));
-        self.resolve_dependencies(pending).await?;
-        self.metadata_rounds().await?;
-        self.link_requires().await;
-        self.plan_orphans();
-        Ok(self.finalize().await)
-    }
-
     /// Plans removing `id` and, unless `keep_deps`, dependencies left unused.
     pub fn remove(mut self, id: &str, keep_deps: bool) -> Result<Plan, ResolveError> {
         let entry = self

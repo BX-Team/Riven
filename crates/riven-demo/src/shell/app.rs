@@ -10,7 +10,7 @@ use moonglass::theme::ActiveTheme as _;
 use moonglass::toast::ToastKind;
 use moonglass::{
     Button, ButtonSize, IconName, Modal, UiText as _, W_SEMIBOLD, caption, h_flex, icon, motion,
-    nav_row, placeholder, v_flex,
+    nav_row, v_flex,
 };
 
 use crate::common::assets;
@@ -29,7 +29,6 @@ pub const DOWNLOAD_URL: &str = "https://bxteam.org/downloads/riven";
 pub enum Route {
     Instance(usize),
     Settings(Page),
-    Developer,
 }
 
 /// The launcher's main window with nothing behind it: the same layout, made-up instances.
@@ -240,14 +239,6 @@ impl Demo {
                     .child(list),
             )
             .child(
-                nav_row("open-developer", self.route == Route::Developer, window, cx)
-                    .child(icon(IconName::Code, c.text2))
-                    .child("Developer")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.navigate(Route::Developer, window, cx)
-                    })),
-            )
-            .child(
                 nav_row("open-settings", false, window, cx)
                     .child(icon(IconName::Settings, c.text2))
                     .child("Settings")
@@ -299,23 +290,10 @@ impl Render for Demo {
                     .into_any_element(),
                 self.render_settings(page, window, cx).into_any_element(),
             ),
-            Route::Developer => (
-                self.render_sidebar(window, cx).into_any_element(),
-                placeholder(
-                    IconName::Code,
-                    "Developer mode".into(),
-                    "The content table, dependency tree, config editor, releases and git for your own pack."
-                        .into(),
-                    cx,
-                )
-                .child(get_riven().mt(px(8.)))
-                .into_any_element(),
-            ),
         };
         let route_key = SharedString::from(match self.route {
             Route::Instance(ix) => format!("route:instance:{ix}"),
             Route::Settings(_) => "route:settings".into(),
-            Route::Developer => "route:developer".into(),
         });
         let body = h_flex()
             .size_full()
@@ -358,7 +336,7 @@ impl Render for Demo {
     }
 }
 
-/// The app's popover shadow (`src/gui/dialogs.rs`): faint and short on dark themes.
+/// The app's popover shadow (`src/gui/widgets/dialog.rs`): faint and short on dark themes.
 pub(crate) fn popup_shadow(cx: &App) -> Vec<gpui::BoxShadow> {
     if cx.theme().dark {
         vec![box_shadow(0., 4., 14., 0., gpui::hsla(0., 0., 0., 0.22))]
@@ -367,7 +345,7 @@ pub(crate) fn popup_shadow(cx: &App) -> Vec<gpui::BoxShadow> {
     }
 }
 
-/// The app's friends button in the launch bar (`src/gui/play.rs`): two made-up friends online,
+/// The app's friends button in the launch bar (`src/gui/play/panel.rs`): two made-up friends online,
 /// one of them with a world open to join.
 pub(crate) fn friends_stack(cx: &App) -> gpui::Stateful<gpui::Div> {
     let c = cx.theme().colors;

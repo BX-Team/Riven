@@ -143,94 +143,6 @@ impl Workspace {
         riven_sync::install::safe_target(&self.dir, path)
             .map_err(|_| AuthorError::NotOverride(path.clone()))
     }
-
-    pub fn read_override(&self, path: &PackPath) -> Result<String, AuthorError> {
-        let full = self.override_path(path)?;
-        let bytes = std::fs::read(&full).map_err(io(&full))?;
-        String::from_utf8(bytes).map_err(|_| AuthorError::Binary(path.clone()))
-    }
-
-    /// Writes a file through a temporary one, creating its folders.
-    pub fn write_override(&self, path: &PackPath, text: &str) -> Result<(), AuthorError> {
-        let full = self.override_path(path)?;
-        if let Some(parent) = full.parent() {
-            std::fs::create_dir_all(parent).map_err(io(parent))?;
-        }
-        let tmp = full.with_file_name(format!(".{}.tmp", path.file_name()));
-        std::fs::write(&tmp, text).map_err(io(&tmp))?;
-        std::fs::rename(&tmp, &full).map_err(io(&full))
-    }
-
-    /// Creates an empty file, refusing to replace one.
-    pub fn create_override(&self, path: &PackPath) -> Result<(), AuthorError> {
-        let full = self.override_path(path)?;
-        if full.exists() {
-            return Err(AuthorError::Exists(full));
-        }
-        self.write_override(path, "")
-    }
-
-    /// Copies a file from disk into the folder `into`, refusing to replace one.
-    pub fn copy_into_override(
-        &self,
-        from: &Path,
-        into: &PackPath,
-    ) -> Result<PackPath, AuthorError> {
-        let name = from
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let path = PackPath::new(format!("{into}/{name}"))
-            .map_err(|_| AuthorError::NotOverride(into.clone()))?;
-        let full = self.override_path(&path)?;
-        if full.exists() {
-            return Err(AuthorError::Exists(full));
-        }
-        if let Some(parent) = full.parent() {
-            std::fs::create_dir_all(parent).map_err(io(parent))?;
-        }
-        std::fs::copy(from, &full).map_err(io(&full))?;
-        Ok(path)
-    }
-
-    pub fn create_override_dir(&self, path: &PackPath) -> Result<(), AuthorError> {
-        let full = self.override_path(path)?;
-        std::fs::create_dir_all(&full).map_err(io(&full))
-    }
-
-    /// Moves a file or folder into another folder under `overrides/<side>/`, keeping its name.
-    pub fn move_override(&self, from: &PackPath, into: &PackPath) -> Result<PackPath, AuthorError> {
-        let nested = into.as_str() == from.as_str()
-            || into.as_str().starts_with(&format!("{}/", from.as_str()));
-        if nested {
-            return Err(AuthorError::MoveInto(from.clone()));
-        }
-        let side_or_deeper = into.as_str().matches('/').count() >= 1;
-        if !side_or_deeper {
-            return Err(AuthorError::NotOverride(into.clone()));
-        }
-        let target = PackPath::new(format!("{}/{}", into.as_str(), from.file_name()))?;
-        let (source, dest) = (self.override_path(from)?, self.override_path(&target)?);
-        if !self.override_path(into)?.is_dir() {
-            return Err(AuthorError::NotOverride(into.clone()));
-        }
-        if dest.exists() {
-            return Err(AuthorError::Exists(dest));
-        }
-        std::fs::rename(&source, &dest).map_err(io(&source))?;
-        Ok(target)
-    }
-
-    /// Deletes a file, or a folder with everything in it.
-    pub fn delete_override(&self, path: &PackPath) -> Result<(), AuthorError> {
-        let full = self.override_path(path)?;
-        let meta = std::fs::symlink_metadata(&full).map_err(io(&full))?;
-        if meta.is_dir() {
-            std::fs::remove_dir_all(&full).map_err(io(&full))
-        } else {
-            std::fs::remove_file(&full).map_err(io(&full))
-        }
-    }
 }
 
 pub(crate) fn io(path: &Path) -> impl FnOnce(std::io::Error) -> AuthorError + '_ {
@@ -469,12 +381,11 @@ mod tests {
     fn override_files_stay_inside_overrides() {
         let ws = workspace("inside");
         let path = |p: &str| PackPath::new(p).unwrap();
-        ws.write_override(&path("overrides/common/config/a.toml"), "a = 1")
-            .unwrap();
+        std::fs::write(ws.dir.join("overrides/common/config/a.toml"), "a = 1").unwrap();
         assert_eq!(
-            ws.read_override(&path("overrides/common/config/a.toml"))
+            ws.override_path(&path("overrides/common/config/a.toml"))
                 .unwrap(),
-            "a = 1"
+            ws.dir.join("overrides/common/config/a.toml")
         );
         for outside in [
             "riven.json",
@@ -507,55 +418,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&ws.dir);
     }
 
-    #[test]
-    fn moves_stay_inside_sides_and_never_nest() {
-        let ws = workspace("move");
-        let path = |p: &str| PackPath::new(p).unwrap();
-        let config = path("overrides/common/config");
-        ws.write_override(&path("overrides/common/config/a.toml"), "a")
-            .unwrap();
-        ws.create_override_dir(&path("overrides/client")).unwrap();
-        assert!(matches!(
-            ws.move_override(&config, &path("overrides/common/config/sub")),
-            Err(AuthorError::MoveInto(_))
-        ));
-        assert!(matches!(
-            ws.move_override(&config, &config),
-            Err(AuthorError::MoveInto(_))
-        ));
-        assert!(matches!(
-            ws.move_override(&config, &path("overrides")),
-            Err(AuthorError::NotOverride(_))
-        ));
-        let moved = ws
-            .move_override(
-                &path("overrides/common/config/a.toml"),
-                &path("overrides/client"),
-            )
-            .unwrap();
-        assert_eq!(moved.as_str(), "overrides/client/a.toml");
-        ws.write_override(&path("overrides/common/config/a.toml"), "b")
-            .unwrap();
-        assert!(matches!(
-            ws.move_override(
-                &path("overrides/common/config/a.toml"),
-                &path("overrides/client")
-            ),
-            Err(AuthorError::Exists(_))
-        ));
-        let _ = std::fs::remove_dir_all(&ws.dir);
-    }
-
     #[cfg(unix)]
     #[test]
-    fn override_writes_refuse_symlinks() {
+    fn override_paths_refuse_symlinks() {
         let ws = workspace("symlink");
         let outside = ws.dir.join("outside");
         std::fs::create_dir_all(&outside).unwrap();
         std::os::unix::fs::symlink(&outside, ws.dir.join("overrides/client")).unwrap();
         let path = PackPath::new("overrides/client/evil.txt").unwrap();
-        assert!(ws.write_override(&path, "x").is_err());
-        assert!(!outside.join("evil.txt").exists());
+        assert!(ws.override_path(&path).is_err());
         assert!(
             ws.overrides()
                 .unwrap()

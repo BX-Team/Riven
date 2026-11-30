@@ -20,9 +20,6 @@
         "null"
       ]
     },
-    "developer_mode": {
-      "type": "boolean"
-    },
     "reduce_motion": {
       "type": "boolean"
     },
@@ -54,16 +51,6 @@
         "string",
         "null"
       ]
-    },
-    "recent_projects": {
-      "description": "Pack project folders opened in the developer section, the latest first.",
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "dev_panel": {
-      "$ref": "#/$defs/DevPanel"
     },
     "manual_updates": {
       "description": "Riven looks for a new version only when asked, not at startup.",
@@ -280,58 +267,6 @@
           "type": "boolean"
         }
       }
-    },
-    "DevPanel": {
-      "description": "The developer section's panels: the bottom one (Problems, Output, Game log) and the side ones.",
-      "type": "object",
-      "properties": {
-        "height": {
-          "description": "Height in logical pixels.",
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        },
-        "hidden": {
-          "type": "boolean"
-        },
-        "sidebar_hidden": {
-          "type": "boolean"
-        },
-        "inspector_hidden": {
-          "type": "boolean"
-        },
-        "sidebar_width": {
-          "description": "Widths in logical pixels; 0 keeps the built-in one.",
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        },
-        "inspector_width": {
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        },
-        "columns": {
-          "description": "The content list's name, file, source, side and group columns.",
-          "type": "array",
-          "items": {
-            "type": "integer",
-            "format": "uint32",
-            "minimum": 0
-          },
-          "minItems": 5,
-          "maxItems": 5
-        },
-        "editor_font": {
-          "description": "The file editor's text size; 0 keeps the built-in one.",
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        }
-      },
-      "required": [
-        "height"
-      ]
     },
     "WhilePlaying": {
       "description": "What the launcher window does while a game it started runs; a crash always brings it back.",

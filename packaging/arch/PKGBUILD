@@ -18,7 +18,7 @@ depends=(
   'wayland'
   'vulkan-icd-loader'
 )
-optdepends=('git: commit and push from the developer section')
+optdepends=('git: riven deploy to GitHub Pages')
 conflicts=('riven-bin')
 options=('!strip' '!debug')
 

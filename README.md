@@ -21,20 +21,16 @@ A native Minecraft launcher and modpack toolkit in pure Rust — install, update
     <td width="50%"><img src=".github/showcase/showcase-instance.png" alt="Instances and mods" /></td>
     <td width="50%"><img src=".github/showcase/showcase-modrinth.png" alt="Modpacks from Modrinth" /></td>
   </tr>
-  <tr>
-    <td width="50%"><img src=".github/showcase/showcase-developer.png" alt="Developer mode" /></td>
-    <td width="50%"><img src=".github/showcase/showcase-editor.png" alt="Config editor" /></td>
-  </tr>
 </table>
 
 ## ✨ Features
 
 - **Launcher** — instances, Microsoft and offline accounts, automatic Java, Vanilla / Fabric / Quilt / NeoForge / Forge, logs and crash reports.
 - **Modpacks from a link** — Modrinth modpacks, `.mrpack`, Prism exports and Riven packs; a pack updates itself before every launch.
-- **Own pack format** — one `riven.json` with pinned versions and hashes, edited through the app or the CLI, never by hand.
+- **Own pack format** — one `riven.json` with pinned versions and hashes, edited through the CLI.
 - **Sources** — Modrinth, GitHub Releases, direct URLs and local files, with dependency resolution and conflict checks.
 - **Fast, safe updates** — release channels, a tiny pointer checked with ETag, content-addressed downloads, ed25519 signatures.
-- **Developer mode** — content table, dependency tree, config editor, releases, git and a test instance in one window.
+- **Pack authoring in the CLI** — content, groups, releases and signing.
 - **Servers and Nix** — headless `riven install --side server`, and a Nix library that builds a pack without a fixed-output hash.
 
 ## 📦 Installation

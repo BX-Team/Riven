@@ -14,12 +14,10 @@ pick:
   all_files: All files
   images: Images
   packs: Packs
-  mrpacks: Modrinth packs
   content: "Mods and packs (.jar, .zip)"
 sidebar:
   instances: Instances
   new_instance: New instance
-  developer: Developer
   settings: Settings
 library:
   empty_title: No instances yet
@@ -43,6 +41,10 @@ instance:
   delete_running: Stop the game first
   copy_name: "%{name} (copy)"
 configs:
+  files: Files
+  open: Open
+  save: Save
+  save_hint: Save (Ctrl+S)
   locked: The pack sets these; read only
   reload: Read the folders again
   open_outside: Open in another app
@@ -168,7 +170,6 @@ welcome:
   start_custom_hint: Plain Minecraft with the loader you need; add mods yourself
   start_import: Import
   start_import_hint: "An .mrpack or .riven file, a pack link or a Prism export"
-  developer_tip: Building your own packs? Turn on developer mode in Settings → Advanced.
   skip: Skip setup
   back: Back
   next: Next
@@ -438,8 +439,6 @@ settings:
   launcher_window_hint: Comes back by itself if the game crashes
   window_keep: Keep
   window_minimize: Minimize
-  developer_mode: Developer mode
-  developer_mode_hint: Pack projects, releases and Git
   java_path: Java version
   jvm_args: JVM arguments
   jvm_args_hint: "separated by spaces"
@@ -905,285 +904,6 @@ add_content:
   drop_about: "The kind comes from the contents: a .jar goes to mods, a zip with pack.mcmeta to resource packs, shaders to shaders."
   drop_note: "Files from disk are copied into the instance and cannot be updated."
   pick_files: "Pick files…"
-  dev:
-    link_hint: Modrinth page, GitHub repo or release, or a direct file link
-    link_about: "A Modrinth page, a GitHub repository or release (gh:owner/repo works too) or a direct link to a jar or zip. Riven tells the source from the link."
-    file_about: Files from your disk are copied into the project's local/ folder and ship with the pack.
-dev:
-  git_working: working copy
-  git_binary: Not a text file; there is nothing to compare line by line.
-  git_no_changes: No line changes against HEAD.
-  back_to_launcher: Back to the launcher
-  font_smaller: Smaller (Ctrl −)
-  font_bigger: Bigger (Ctrl +)
-  font_reset: Default size (Ctrl 0)
-  published_col: Published
-  git_local: local branch
-  open_file: Open
-  moved: "Moved %{name} to %{to}"
-  pack_icon: Pack icon…
-  pack_icon_hint: icon.png; launchers show it on the instance
-  content: Content
-  groups: Groups
-  releases: Releases
-  no_project: No project
-  recent: Recent
-  new: New
-  open: Open a folder with riven.json…
-  create: Create project
-  create_description: Runs riven init in the folder; the newest loader build for the version is used.
-  folder: Folder
-  no_folder: No folder chosen
-  choose: Choose…
-  pick_folder: Choose the project folder
-  pick_folder_first: Choose a folder first
-  empty_title: No pack project open
-  empty_hint: Open a folder with riven.json or create a project to edit a pack's content, check it and release it.
-  filter: Filter content
-  file: File
-  source: Source
-  side: Side
-  group: Group
-  no_group: No group
-  side_client: client
-  side_server: server
-  side_both: both
-  side_default: From the mod
-  dependency: dependency
-  pinned: "Pinned: updates skip it"
-  pin: Pin version
-  update_one: Update
-  remove: Remove
-  remove_title: Remove content
-  add: Add
-  add_title: Add content
-  apply: Apply
-  preview_hint: Nothing is written until you apply.
-  updates_title: Updates
-  check_updates: Check for updates
-  checking_updates: Checking…
-  update_n: "Review %{n} updates"
-  up_to_date: Everything is up to date
-  nothing_to_do: Nothing to change
-  checking: Reading jar metadata…
-  check_clean: "%{n} entries, no problems"
-  recheck: Check again
-  files: Files
-  new_file: New file
-  new_folder: New folder
-  new_path_hint: "Files under overrides/ ship with the pack: to both sides, or only to the client or the server."
-  overrides_common: Both sides
-  overrides_client: Client
-  overrides_server: Server
-  top_folder: Top of the side
-  new_side: Goes to
-  new_in: Folder
-  new_name: Name
-  import_files: Add from disk…
-  delete_file_title: "Delete %{name}?"
-  delete_file_body: It is removed from the project folder; git can bring it back if it was committed.
-  discard_title: "Close %{name} without saving?"
-  discard_body: Your changes to this file will be lost.
-  discard: Discard
-  save: Save
-  save_hint: Save (Ctrl+S)
-  read_only: Changed through the sections, not by hand
-  groups_hint: Optional parts of the pack players switch on or off when installing it.
-  groups_none: No groups yet. Add one, then put entries into it from the Content menu.
-  group_add: Add group
-  group_edit: Edit group
-  group_id: Id
-  group_name: Name
-  group_description: Description
-  group_default: On by default
-  group_bad_id: The id takes lowercase letters, digits, - and _
-  group_empty: No entries yet
-  group_members: "Entries (%{n}): %{names}"
-  group_remove_title: "Remove group %{name}?"
-  group_remove_body: Its entries stay in the pack and install for everyone.
-  why_paths: Pulled in by
-  why_needed_by: Needed by
-  releases_hint: Bump the version, build a release into dist/, point channels at it and publish it to GitHub Pages.
-  version: Version
-  version_hint: other version, Enter
-  version_built: already built — bump it before changing the pack
-  bump_patch: Patch
-  bump_minor: Minor
-  bump_major: Major
-  build: Build
-  sign: Sign
-  copy_key: Copy the public key
-  release_notes: "Release notes for players: what changed (optional)"
-  backup_key: "Show the key file: back it up, players refuse updates signed by another key"
-  no_key: "No signing key: installers cannot tell this pack's releases from forgeries."
-  keygen: Create key
-  key_created: "Created %{path}; back it up"
-  build_to: "Build %{version} → %{channel}"
-  building: Building the release…
-  built: "Built %{version}; %{channel} points at it"
-  changes: Changes
-  changes_since: "Changes since %{version}"
-  changes_loading: Comparing with the last release…
-  changes_first: "First release: %{n} files"
-  changes_none: Same files as the last release
-  changes_more: "…and %{n} more"
-  built_releases: Built releases
-  no_releases: Nothing in dist/ yet
-  publish_to: "Publish to %{channel}"
-  rollback_to: "Roll %{channel} back to this"
-  published: "%{channel} → %{version}; deploy to deliver it"
-  deploy: Deploy to GitHub Pages
-  deploy_hint: Commits dist/ to a branch without touching your working tree; published releases are kept and never change.
-  branch: Branch
-  remote: Remote
-  push: Push
-  deploy_run: Deploy
-  deploying: Deploying…
-  deployed_pushed: "Deployed to %{branch} and pushed to %{remote}"
-  deployed: "Committed to %{branch}"
-  deploy_pushed: "Pushed %{branch} to %{remote}"
-  deploy_same: "%{branch} is already up to date"
-  enable_pages: "enable Pages once: Settings → Pages → Deploy from a branch → %{branch}"
-  install_link: Install link
-  copy: Copy
-  export: Export
-  export_hint: Archives for other launchers and for sharing by hand, written to exports/.
-  exporting: Exporting…
-  exported: "Exported %{name}"
-  exported_skipped: "Exported %{name}; %{n} entries left out"
-  open_exports: Open exports/
-  clear: Clear
-  from_mrpack: Import .mrpack…
-  from_mrpack_description: Turns a Modrinth pack into a riven project; files are identified on Modrinth, the rest kept as links or local copies.
-  from_mrpack_hint: path or URL of a .mrpack
-  from_packwiz: Import packwiz…
-  from_packwiz_description: Reads a packwiz pack — its folder, pack.toml, or the URL of pack.toml — into a riven project.
-  from_packwiz_hint: folder, pack.toml or its URL
-  from_clone: Clone with git…
-  from_clone_description: Clones a pack repository with your git setup (SSH keys, credential helpers) and opens it.
-  from_clone_hint: "https://github.com/owner/pack.git or git@github.com:owner/pack"
-  from_source: Source
-  from_into: Into folder
-  from_name: Project folder name
-  from_incomplete: Fill in the source and a folder name
-  from_not_empty: "%{path} is not empty"
-  from_import_run: Import
-  from_clone_run: Clone
-  pick_parent: Choose where the project folder goes
-  import_reading: Reading the pack…
-  import_identifying: "Identifying %{n} files on Modrinth…"
-  import_downloading: Downloading files that are not on Modrinth…
-  import_writing: Writing the project…
-  import_skipped: "%{n} files could not be identified and were left out"
-  git_none: This project is not in a git repository. Run git init in its folder to track changes.
-  git_reading: Reading the repository…
-  git_no_upstream: no upstream; the first push sets origin
-  git_detached: detached HEAD
-  git_pull: Pull
-  git_pull_n: "Pull %{n}"
-  git_push: Push
-  git_push_n: "Push %{n}"
-  git_pack_changes: Pack changes since the last commit
-  git_pack_same: riven.json is as committed
-  git_changed: Changed files
-  git_clean: Nothing to commit
-  git_staged: staged
-  git_commit_n: "Commit %{n} files"
-  git_no_message: Write a commit message first
-  git_missing: "git is not in PATH: commit, pull and push are off; reading still works."
-  git_log: History
-  git_committing: Committing…
-  git_pulling: Pulling…
-  git_pushing: Pushing…
-  git_cloning: Cloning…
-  git_done: done
-  git_committed: Committed
-  git_output_empty: Output of commit, pull, push and clone shows up here.
-  test: Test
-  test_hint: Install the project as it is now into a test instance and start it
-  test_stop: Stop
-  test_name: "%{name} · test"
-  test_no_account: Add an account in the launcher to run the test instance
-  test_preparing: Preparing the test instance…
-  test_running: "Running, pid %{pid}"
-  test_exited: "Exited with code %{code}"
-  test_open: Open the test instance
-  log_empty: Press Test to install the project into a test instance and start it; its log shows up here.
-  pull: Take configs
-  pull_hint: Copy configs changed or created in the test instance into overrides/
-  pull_description: Files the game changed or created in the test instance; the picked ones are copied into overrides/.
-  pull_reading: Comparing the instance with overrides/…
-  pull_none: The test instance matches overrides/
-  pull_new: new
-  pull_new_to: New files to
-  pull_all: All
-  pull_changed: Only changed
-  pull_take: "Take %{n}"
-  pulled: "Copied %{n} files into overrides/"
-  panel_hide: Hide the panel
-  add_content: Add content
-  betas: Betas
-  channel: Channel
-  configs: Configs
-  details: Details
-  disable: Disable
-  disabled: disabled
-  enable: Enable
-  enabled: Enabled
-  entry_gone: This entry is no longer in the pack.
-  game_log: Game log
-  git_branches: Branches
-  git_fetch: Fetch from the remote
-  git_fetching: Fetching…
-  git_new_branch: New branch…
-  git_new_branch_hint: The branch starts at the current commit and is checked out right away.
-  git_none_short: no git
-  git_switching: Switching branch…
-  history: History
-  in_pack: in pack
-  inspector_hint: Pick an entry in a list to see it here; a double click opens its page.
-  kind_datapacks: Data packs
-  kind_files: Files
-  kind_mods: Mods
-  kind_resourcepacks: Resource packs
-  kind_shaders: Shaders
-  loader: Loader
-  modrinth_page: Modrinth page
-  open_entry: Open page
-  output: Output
-  pack_overview: Pack overview
-  pack_version: Pack version
-  pin_version: Pin version
-  problems: Problems
-  release: Release
-  review: Review
-  search: Search
-  search_nothing: Nothing found
-  search_placeholder: Mods, files, configs…
-  settings: Settings
-  status_sync: "%{push} to push · %{pull} to pull"
-  status_test_idle: not running
-  status_test_running: "running · %{time} min"
-  switch_title: Switch version
-  switching: Resolving dependencies…
-  test_failed: failed
-  toggle_inspector: Details panel
-  toggle_panel: Bottom panel
-  toggle_sidebar: Sidebar
-  versions: Versions
-  versions_hint: Click a version to move the entry to it; dependencies follow.
-  versions_loading: Loading versions from Modrinth…
-  versions_modrinth_only: Versions are listed for Modrinth entries only.
-  versions_none: No versions for this Minecraft version and loader.
-  view_changed: Changed on this branch
-  view_client: Client only
-  view_dependencies: Dependencies
-  view_disabled: Disabled
-  view_empty: Nothing here
-  view_problems: Problems
-  view_server: Server only
-  view_updates: Updates available
-  views: Views
 update:
   whats_new: "What's new in %{version}"
   whats_new_hint: The release notes of the version you have

@@ -14,12 +14,10 @@ pick:
   all_files: Все файлы
   images: Изображения
   packs: Паки
-  mrpacks: Паки Modrinth
   content: "Моды и паки (.jar, .zip)"
 sidebar:
   instances: Инстансы
   new_instance: Новый инстанс
-  developer: Разработка
   settings: Настройки
 library:
   empty_title: Инстансов пока нет
@@ -43,6 +41,10 @@ instance:
   delete_running: Сначала остановите игру
   copy_name: "%{name} (копия)"
 configs:
+  files: Файлы
+  open: Открыть
+  save: Сохранить
+  save_hint: Сохранить (Ctrl+S)
   locked: Конфиги задаёт пак; только чтение
   reload: Перечитать папки
   open_outside: Открыть в другой программе
@@ -168,7 +170,6 @@ welcome:
   start_custom_hint: Чистый Minecraft с нужным загрузчиком, моды добавите сами
   start_import: Импорт
   start_import_hint: "Файл .mrpack или .riven, ссылка на пак или экспорт из Prism"
-  developer_tip: Собираете свои паки? Режим разработчика включается в Настройках → Расширенные.
   skip: Пропустить настройку
   back: Назад
   next: Далее
@@ -438,8 +439,6 @@ settings:
   launcher_window_hint: Если игра упадёт, окно вернётся само
   window_keep: Оставить
   window_minimize: Свернуть
-  developer_mode: Режим разработчика
-  developer_mode_hint: Проекты паков, релизы и Git
   java_path: Версия Java
   jvm_args: Аргументы JVM
   jvm_args_hint: "через пробел"
@@ -905,285 +904,6 @@ add_content:
   drop_about: "Тип определим по содержимому: .jar уйдёт в моды, zip с pack.mcmeta — в ресурспаки, шейдеры — в шейдеры."
   drop_note: "Файлы с диска копируются в инстанс, обновлять их лаунчер не сможет."
   pick_files: "Выбрать файлы…"
-  dev:
-    link_hint: Страница Modrinth, репозиторий или релиз GitHub, или прямая ссылка
-    link_about: "Страница Modrinth, репозиторий или релиз GitHub (можно gh:владелец/репо) или прямая ссылка на jar или zip. Источник Riven определит по ссылке."
-    file_about: Файлы с диска копируются в папку local/ проекта и идут вместе с паком.
-dev:
-  git_working: рабочая копия
-  git_binary: Это не текстовый файл, построчно сравнить нельзя.
-  git_no_changes: Построчных изменений относительно HEAD нет.
-  back_to_launcher: Назад в лаунчер
-  font_smaller: Мельче (Ctrl −)
-  font_bigger: Крупнее (Ctrl +)
-  font_reset: Обычный размер (Ctrl 0)
-  published_col: Опубликована
-  git_local: локальная ветка
-  open_file: Открыть
-  moved: "%{name} перемещён в %{to}"
-  pack_icon: Иконка пака…
-  pack_icon_hint: icon.png; лаунчеры показывают её у инстанса
-  content: Содержимое
-  groups: Группы
-  releases: Релизы
-  no_project: Нет проекта
-  recent: Недавние
-  new: Новый
-  open: Открыть папку с riven.json…
-  create: Создать проект
-  create_description: Запускает riven init в папке; берётся самая свежая сборка загрузчика для версии.
-  folder: Папка
-  no_folder: Папка не выбрана
-  choose: Выбрать…
-  pick_folder: Выберите папку проекта
-  pick_folder_first: Сначала выберите папку
-  empty_title: Проект пака не открыт
-  empty_hint: Откройте папку с riven.json или создайте проект, чтобы править содержимое пака, проверять и выпускать его.
-  filter: Фильтр содержимого
-  file: Файл
-  source: Источник
-  side: Сторона
-  group: Группа
-  no_group: Без группы
-  side_client: клиент
-  side_server: сервер
-  side_both: оба
-  side_default: Как в моде
-  dependency: зависимость
-  pinned: "Закреплён: обновления его пропускают"
-  pin: Закрепить версию
-  update_one: Обновить
-  remove: Удалить
-  remove_title: Удаление
-  add: Добавить
-  add_title: Добавить содержимое
-  apply: Применить
-  preview_hint: Ничего не запишется, пока вы не примените изменения.
-  updates_title: Обновления
-  check_updates: Проверить обновления
-  checking_updates: Проверяю…
-  update_n: "Обновления: %{n}"
-  up_to_date: Всё актуально
-  nothing_to_do: Менять нечего
-  checking: Читаю метаданные jar…
-  check_clean: "Записей: %{n}, проблем нет"
-  recheck: Проверить заново
-  files: Файлы
-  new_file: Новый файл
-  new_folder: Новая папка
-  new_path_hint: "Файлы из overrides/ идут вместе с паком: на обе стороны или только на клиент или сервер."
-  overrides_common: Обе стороны
-  overrides_client: Клиент
-  overrides_server: Сервер
-  top_folder: Корень стороны
-  new_side: Куда попадёт
-  new_in: Папка
-  new_name: Имя
-  import_files: Добавить с диска…
-  delete_file_title: "Удалить %{name}?"
-  delete_file_body: Он удалится из папки проекта; git вернёт его, если он был закоммичен.
-  discard_title: "Закрыть %{name} без сохранения?"
-  discard_body: Изменения в этом файле пропадут.
-  discard: Не сохранять
-  save: Сохранить
-  save_hint: Сохранить (Ctrl+S)
-  read_only: Меняется через разделы, а не руками
-  groups_hint: Необязательные части пака, которые игрок включает или выключает при установке.
-  groups_none: Групп пока нет. Добавьте группу и распределите в неё записи через меню в «Содержимом».
-  group_add: Добавить группу
-  group_edit: Изменить группу
-  group_id: Id
-  group_name: Название
-  group_description: Описание
-  group_default: Включена по умолчанию
-  group_bad_id: В id допустимы строчные латинские буквы, цифры, - и _
-  group_empty: Записей пока нет
-  group_members: "Записей: %{n} — %{names}"
-  group_remove_title: "Удалить группу %{name}?"
-  group_remove_body: Её записи останутся в паке и будут ставиться всем.
-  why_paths: Кто её тянет
-  why_needed_by: Нужна для
-  releases_hint: Поднимите версию, соберите релиз в dist/, направьте на него каналы и опубликуйте на GitHub Pages.
-  version: Версия
-  version_hint: своя версия, Enter
-  version_built: уже собрана — поднимите версию перед изменениями
-  bump_patch: Патч
-  bump_minor: Минорная
-  bump_major: Мажорная
-  build: Сборка
-  sign: Подписать
-  copy_key: Скопировать публичный ключ
-  release_notes: "Заметки для игроков: что изменилось (необязательно)"
-  backup_key: "Показать файл ключа: сохраните копию, игроки не примут обновления с другим ключом"
-  no_key: "Нет ключа подписи: установщики не отличат релизы пака от подделки."
-  keygen: Создать ключ
-  key_created: "Создан %{path}; сохраните резервную копию"
-  build_to: "Собрать %{version} → %{channel}"
-  building: Сборка релиза…
-  built: "Собран %{version}; %{channel} указывает на него"
-  changes: Изменения
-  changes_since: "Изменения с %{version}"
-  changes_loading: Сравнение с последним релизом…
-  changes_first: "Первый релиз: %{n} файлов"
-  changes_none: Те же файлы, что в последнем релизе
-  changes_more: "…и ещё %{n}"
-  built_releases: Собранные релизы
-  no_releases: В dist/ пока пусто
-  publish_to: "Опубликовать в %{channel}"
-  rollback_to: "Откатить %{channel} к этой"
-  published: "%{channel} → %{version}; выполните deploy, чтобы доставить"
-  deploy: Публикация на GitHub Pages
-  deploy_hint: Коммитит dist/ в ветку, не трогая рабочую копию; опубликованные релизы сохраняются и не меняются.
-  branch: Ветка
-  remote: Remote
-  push: Push
-  deploy_run: Опубликовать
-  deploying: Публикация…
-  deployed_pushed: "Опубликовано в %{branch} и отправлено в %{remote}"
-  deployed: "Закоммичено в %{branch}"
-  deploy_pushed: "%{branch} отправлена в %{remote}"
-  deploy_same: "%{branch} уже актуальна"
-  enable_pages: "включите Pages один раз: Settings → Pages → Deploy from a branch → %{branch}"
-  install_link: Ссылка установки
-  copy: Копировать
-  export: Экспорт
-  export_hint: Архивы для других лаунчеров и для передачи вручную, в папку exports/.
-  exporting: Экспорт…
-  exported: "Экспортирован %{name}"
-  exported_skipped: "Экспортирован %{name}; пропущено записей: %{n}"
-  open_exports: Открыть exports/
-  clear: Очистить
-  from_mrpack: Импорт .mrpack…
-  from_mrpack_description: Превращает пак Modrinth в проект riven; файлы опознаются на Modrinth, остальные остаются ссылками или локальными копиями.
-  from_mrpack_hint: путь или URL файла .mrpack
-  from_packwiz: Импорт packwiz…
-  from_packwiz_description: Переносит пак packwiz — его папку, pack.toml или URL pack.toml — в проект riven.
-  from_packwiz_hint: папка, pack.toml или его URL
-  from_clone: Клонировать через git…
-  from_clone_description: Клонирует репозиторий пака с вашими настройками git (SSH-ключи, credential helper) и открывает его.
-  from_clone_hint: "https://github.com/owner/pack.git или git@github.com:owner/pack"
-  from_source: Источник
-  from_into: В папку
-  from_name: Имя папки проекта
-  from_incomplete: Укажите источник и имя папки
-  from_not_empty: "%{path} не пуста"
-  from_import_run: Импортировать
-  from_clone_run: Клонировать
-  pick_parent: Выберите, где создать папку проекта
-  import_reading: Чтение пака…
-  import_identifying: "Поиск %{n} файлов на Modrinth…"
-  import_downloading: Загрузка файлов, которых нет на Modrinth…
-  import_writing: Запись проекта…
-  import_skipped: "%{n} файлов не удалось опознать, они пропущены"
-  git_none: Проект не в git-репозитории. Выполните git init в его папке, чтобы отслеживать изменения.
-  git_reading: Чтение репозитория…
-  git_no_upstream: без upstream; первый push выставит origin
-  git_detached: detached HEAD
-  git_pull: Pull
-  git_pull_n: "Pull %{n}"
-  git_push: Push
-  git_push_n: "Push %{n}"
-  git_pack_changes: Изменения пака с последнего коммита
-  git_pack_same: riven.json совпадает с закоммиченным
-  git_changed: Изменённые файлы
-  git_clean: Нечего коммитить
-  git_staged: в индексе
-  git_commit_n: "Закоммитить файлов: %{n}"
-  git_no_message: Сначала напишите сообщение коммита
-  git_missing: "git не найден в PATH: commit, pull и push недоступны, чтение работает."
-  git_log: История
-  git_committing: Коммит…
-  git_pulling: Pull…
-  git_pushing: Push…
-  git_cloning: Клонирование…
-  git_done: готово
-  git_committed: Закоммичено
-  git_output_empty: Здесь появится вывод commit, pull, push и clone.
-  test: Тест
-  test_hint: Установить проект в текущем виде в тестовый инстанс и запустить
-  test_stop: Остановить
-  test_name: "%{name} · тест"
-  test_no_account: Добавьте аккаунт в лаунчере, чтобы запустить тестовый инстанс
-  test_preparing: Подготовка тестового инстанса…
-  test_running: "Запущен, pid %{pid}"
-  test_exited: "Завершён с кодом %{code}"
-  test_open: Открыть тестовый инстанс
-  log_empty: Нажмите «Тест», чтобы установить проект в тестовый инстанс и запустить его; лог появится здесь.
-  pull: Забрать конфиги
-  pull_hint: Скопировать конфиги, изменённые или созданные в тестовом инстансе, в overrides/
-  pull_description: Файлы, которые игра изменила или создала в тестовом инстансе; отмеченные копируются в overrides/.
-  pull_reading: Сравнение инстанса с overrides/…
-  pull_none: Тестовый инстанс совпадает с overrides/
-  pull_new: новый
-  pull_new_to: Новые файлы в
-  pull_all: Все
-  pull_changed: Только изменённые
-  pull_take: "Забрать %{n}"
-  pulled: "Скопировано в overrides/: %{n}"
-  panel_hide: Скрыть панель
-  add_content: Добавить контент
-  betas: Бета-версии
-  channel: Канал
-  configs: Конфиги
-  details: Сведения
-  disable: Отключить
-  disabled: отключён
-  enable: Включить
-  enabled: Включён
-  entry_gone: Этой записи больше нет в паке.
-  game_log: Лог игры
-  git_branches: Ветки
-  git_fetch: Получить изменения с сервера
-  git_fetching: Получаем изменения…
-  git_new_branch: Новая ветка…
-  git_new_branch_hint: Ветка создаётся от текущего коммита, и на неё сразу происходит переключение.
-  git_none_short: нет git
-  git_switching: Переключаем ветку…
-  history: История
-  in_pack: в паке
-  inspector_hint: Выберите запись в списке, чтобы увидеть её здесь; двойной щелчок открывает её страницу.
-  kind_datapacks: Датапаки
-  kind_files: Файлы
-  kind_mods: Моды
-  kind_resourcepacks: Ресурспаки
-  kind_shaders: Шейдеры
-  loader: Загрузчик
-  modrinth_page: Страница на Modrinth
-  open_entry: Открыть страницу
-  output: Вывод
-  pack_overview: О паке
-  pack_version: Версия пака
-  pin_version: Закрепить версию
-  problems: Проблемы
-  release: Релиз
-  review: Изменения
-  search: Поиск
-  search_nothing: Ничего не найдено
-  search_placeholder: Моды, файлы, конфиги…
-  settings: Настройки
-  status_sync: "%{push} к отправке · %{pull} к получению"
-  status_test_idle: не запущен
-  status_test_running: "запущен · %{time} мин"
-  switch_title: Сменить версию
-  switching: Подбираем зависимости…
-  test_failed: ошибка
-  toggle_inspector: Панель сведений
-  toggle_panel: Нижняя панель
-  toggle_sidebar: Боковая панель
-  versions: Версии
-  versions_hint: Щелчок по версии переводит запись на неё; зависимости подберутся сами.
-  versions_loading: Загружаем версии с Modrinth…
-  versions_modrinth_only: Список версий есть только у записей с Modrinth.
-  versions_none: Нет версий под эту версию Minecraft и загрузчик.
-  view_changed: Изменено в ветке
-  view_client: Только клиент
-  view_dependencies: Зависимости
-  view_disabled: Отключённые
-  view_empty: Здесь пусто
-  view_problems: С проблемами
-  view_server: Только сервер
-  view_updates: Есть обновления
-  views: Представления
 update:
   whats_new: "Что нового в %{version}"
   whats_new_hint: Заметки к релизу вашей версии

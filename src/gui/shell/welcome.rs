@@ -1044,13 +1044,6 @@ impl Welcome {
                     .child(heading(t!("welcome.where_to_start")))
                     .child(div().grid().grid_cols(3).gap(px(10.)).children(cards)),
             )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(c.muted)
-                    .line_height(relative(1.45))
-                    .child(t!("welcome.developer_tip").to_string()),
-            )
             .into_any_element()
     }
 

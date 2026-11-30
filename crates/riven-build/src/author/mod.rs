@@ -89,10 +89,6 @@ pub enum AuthorError {
     EmptyVersion,
     #[error("`{0}` is not a file under overrides/")]
     NotOverride(PackPath),
-    #[error("cannot move `{0}` into itself")]
-    MoveInto(PackPath),
-    #[error("`{0}` is not a text file")]
-    Binary(PackPath),
 }
 
 /// Turns a slug, id, Modrinth URL or search query into a project id and an optional version.
@@ -450,7 +446,7 @@ async fn direct_updates(
     Ok((updates, notes))
 }
 
-pub fn source_name(kind: SourceKind) -> &'static str {
+fn source_name(kind: SourceKind) -> &'static str {
     match kind {
         SourceKind::Modrinth => "Modrinth",
         SourceKind::GitHub => "GitHub",
@@ -582,21 +578,6 @@ pub fn set_pinned(project: &mut Project, id: &str, pinned: bool) -> Result<(), A
         UpdatePolicy::Follow
     };
     Ok(())
-}
-
-/// Keeps an entry in the project but out of releases, or brings it back.
-pub fn set_disabled(project: &mut Project, id: &str, disabled: bool) -> Result<(), AuthorError> {
-    entry_mut(project, id)?.disabled = disabled;
-    Ok(())
-}
-
-/// Plans moving a Modrinth entry to `version`, older or newer, with the dependencies it needs.
-pub async fn plan_switch(ws: &Workspace, id: &str, version: &str) -> Result<Plan, AuthorError> {
-    let modrinth = ws.modrinth();
-    let jars = ws.jars()?;
-    Ok(Planner::new(&modrinth, &jars, &ws.project)
-        .switch(id, version)
-        .await?)
 }
 
 pub fn set_side(project: &mut Project, id: &str, side: Side) -> Result<(), AuthorError> {
@@ -769,17 +750,6 @@ pub fn bump(old: &str, to: &str) -> Result<String, AuthorError> {
         explicit if explicit.trim().is_empty() => Err(AuthorError::EmptyVersion),
         explicit => Ok(explicit.trim().to_owned()),
     }
-}
-
-/// Replaces a group's name, description and default, keeping its id and members.
-pub fn update_group(project: &mut Project, group: Group) -> Result<(), AuthorError> {
-    let slot = project
-        .groups
-        .iter_mut()
-        .find(|g| g.id == group.id)
-        .ok_or_else(|| AuthorError::NoGroup(group.id.clone()))?;
-    *slot = group;
-    Ok(())
 }
 
 /// Entries whose `requires` names `id`.

@@ -541,48 +541,6 @@ impl AppState {
         );
     }
 
-    /// Installs a pack release into an instance, then starts it: the developer's test run.
-    pub fn install_and_play(
-        &mut self,
-        id: &str,
-        request: Request,
-        account: Account,
-        cx: &mut Context<Self>,
-    ) {
-        if self.sessions.get(id).is_some_and(Session::busy) {
-            return;
-        }
-        let Some(store) = self.store.clone() else {
-            return;
-        };
-        let defaults = self.settings.launch.clone();
-        let agent_on = self.agent_on();
-        let backup_worlds = self.backup_worlds();
-        let fresh = !riven_launch::instances::own::from_pack(&store.game_dir(id));
-        let instance = id.to_owned();
-        self.run_session(
-            id,
-            (fresh, true),
-            move |tx| async move {
-                let report = tx.clone();
-                game::install_pack(&store, &instance, request, backup_worlds, move |p| {
-                    let _ = report.send(p);
-                })
-                .await?;
-                let start = game::Start {
-                    agent: agent(agent_on, &account).await,
-                    skip_update: true,
-                    ..game::Start::default()
-                };
-                game::play(&store, &instance, &account, &defaults, start, move |p| {
-                    let _ = tx.send(p);
-                })
-                .await
-            },
-            cx,
-        );
-    }
-
     /// Looks for newer releases of every instance's pack.
     pub fn check_modpacks(&mut self, cx: &mut Context<Self>) {
         let ids: Vec<String> = self.instances.iter().map(|(id, _)| id.clone()).collect();

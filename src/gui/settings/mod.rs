@@ -161,7 +161,6 @@ const INDEX: &[Found] = &[
         LAUNCHER,
         "restore",
     ),
-    found("settings.developer_mode", Page::General, None, "developer"),
     found("settings.discord_search", Page::General, DISCORD, "discord"),
     found("settings.memory_search", Page::Game, MEMORY, "memory"),
     found("settings.java_path", Page::Game, JAVA, "java"),

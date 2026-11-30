@@ -61,31 +61,11 @@ pub fn dialog_shell(
     buttons: Vec<Button>,
     cx: &App,
 ) -> AnyElement {
-    shell(title.into(), None, description.into(), body, buttons, cx)
-}
-
-/// [`dialog_shell`] with a "?" by the title that opens `docs` of the documentation.
-pub fn dialog_shell_help(
-    title: impl Into<SharedString>,
-    docs: &'static str,
-    description: impl Into<SharedString>,
-    body: impl IntoElement,
-    buttons: Vec<Button>,
-    cx: &App,
-) -> AnyElement {
-    shell(
-        title.into(),
-        Some(docs),
-        description.into(),
-        body,
-        buttons,
-        cx,
-    )
+    shell(title.into(), description.into(), body, buttons, cx)
 }
 
 fn shell(
     title: SharedString,
-    docs: Option<&'static str>,
     description: SharedString,
     body: impl IntoElement,
     buttons: Vec<Button>,
@@ -100,15 +80,12 @@ fn shell(
                 .pt(px(18.))
                 .pb(px(14.))
                 .child(
-                    h_flex()
-                        .gap(px(8.))
-                        .child(
-                            div()
-                                .text_size(px(15.))
-                                .font_weight(FontWeight::BOLD)
-                                .child(title),
-                        )
-                        .children(docs.map(|page| super::help::button("dialog-help", page, cx))),
+                    h_flex().gap(px(8.)).child(
+                        div()
+                            .text_size(px(15.))
+                            .font_weight(FontWeight::BOLD)
+                            .child(title),
+                    ),
                 )
                 .child(
                     div()

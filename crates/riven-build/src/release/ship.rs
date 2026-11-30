@@ -1,5 +1,4 @@
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use futures_util::{StreamExt, stream};
@@ -213,71 +212,6 @@ pub fn releases(dist: &Path) -> Vec<String> {
     versions
 }
 
-pub fn read_release(dist: &Path, version: &str) -> Option<Release> {
-    let text =
-        std::fs::read_to_string(dist.join("releases").join(format!("{version}.json"))).ok()?;
-    riven_format::from_str(&text).ok()
-}
-
-/// Channel pointers in `dist/channels/`, by name.
-pub fn channels(dist: &Path) -> BTreeMap<String, Channel> {
-    let Ok(entries) = std::fs::read_dir(dist.join("channels")) else {
-        return BTreeMap::new();
-    };
-    entries
-        .flatten()
-        .filter_map(|e| {
-            let name = e.file_name().to_str()?.strip_suffix(".json")?.to_owned();
-            let text = std::fs::read_to_string(e.path()).ok()?;
-            Some((name, riven_format::from_str(&text).ok()?))
-        })
-        .collect()
-}
-
-/// How a file differs between two releases.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum FileChange {
-    Added(String),
-    Removed(String),
-    Changed(String),
-}
-
-/// What changed between releases, by installed path, sorted.
-pub fn changes(old: &Release, new: &Release) -> Vec<FileChange> {
-    let before: BTreeMap<&str, Option<&str>> = old
-        .files
-        .iter()
-        .map(|f| (f.path.as_str(), f.hashes.sha512.as_deref()))
-        .collect();
-    let after: BTreeMap<&str, Option<&str>> = new
-        .files
-        .iter()
-        .map(|f| (f.path.as_str(), f.hashes.sha512.as_deref()))
-        .collect();
-    let mut out: Vec<FileChange> = Vec::new();
-    for (path, hash) in &after {
-        match before.get(path) {
-            None => out.push(FileChange::Added((*path).to_owned())),
-            Some(h) if h != hash => out.push(FileChange::Changed((*path).to_owned())),
-            Some(_) => {}
-        }
-    }
-    out.extend(
-        before
-            .keys()
-            .filter(|p| !after.contains_key(*p))
-            .map(|p| FileChange::Removed((*p).to_owned())),
-    );
-    out.sort_by(|a, b| change_path(a).cmp(change_path(b)));
-    out
-}
-
-fn change_path(change: &FileChange) -> &str {
-    match change {
-        FileChange::Added(p) | FileChange::Removed(p) | FileChange::Changed(p) => p,
-    }
-}
-
 /// Commits `dist` to `branch` and pushes it when asked.
 pub fn deploy(
     ws: &Workspace,
@@ -363,11 +297,10 @@ pub async fn export(
         ExportKind::Prism => Format::Prism,
     };
     let jars = ws.jars()?;
-    let wanted: Vec<&Entry> = selected(format, &ws.project, side)
+    let fetches = selected(format, &ws.project, side)
         .into_iter()
         .filter(|e| needs_bytes(format, e))
-        .collect();
-    let fetches: Vec<_> = wanted.into_iter().map(|e| fetch(&jars, e)).collect();
+        .map(|e| fetch(&jars, e));
     let failures: Vec<String> = stream::iter(fetches)
         .buffer_unordered(PARALLEL_DOWNLOADS)
         .filter_map(|e| async move { e })

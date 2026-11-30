@@ -63,7 +63,7 @@ struct Git<'a> {
 
 impl Git<'_> {
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = crate::git::command();
+        let mut command = git_command();
         command
             .arg("-C")
             .arg(self.dir)
@@ -389,6 +389,19 @@ pub fn deploy(dir: &Path, options: &Deploy) -> Result<Deployed, DeployError> {
             .and_then(github_repo)
             .map(|(owner, repo)| format!("gh:{owner}/{repo}")),
     })
+}
+
+/// System git, without a console window flashing up on Windows.
+fn git_command() -> Command {
+    #[allow(unused_mut)]
+    let mut command = Command::new("git");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
 }
 
 #[cfg(test)]

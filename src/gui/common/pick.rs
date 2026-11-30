@@ -6,7 +6,6 @@ pub const IMAGES: &[&str] = &["png", "jpg", "jpeg", "webp", "gif"];
 /// Mods, resource packs and shader packs alike.
 pub const CONTENT: &[&str] = &["jar", "zip"];
 pub const PACKS: &[&str] = &["riven", "mrpack", "zip"];
-pub const MRPACKS: &[&str] = &["mrpack", "zip"];
 
 /// The system file picker showing `extensions` first, or any file when there are none; empty when cancelled.
 pub async fn files(name: impl Into<String>, extensions: &[&str], multiple: bool) -> Vec<PathBuf> {

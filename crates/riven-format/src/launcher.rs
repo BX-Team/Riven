@@ -12,8 +12,6 @@ pub struct Settings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub developer_mode: bool,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reduce_motion: bool,
     #[serde(default)]
     pub launch: LaunchSettings,
@@ -21,11 +19,6 @@ pub struct Settings {
     pub selected_instance: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selected_account: Option<String>,
-    /// Pack project folders opened in the developer section, the latest first.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub recent_projects: Vec<String>,
-    #[serde(default, skip_serializing_if = "DevPanel::is_default")]
-    pub dev_panel: DevPanel,
     /// Riven looks for a new version only when asked, not at startup.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub manual_updates: bool,
@@ -61,13 +54,10 @@ impl Default for Settings {
         Self {
             appearance: Default::default(),
             language: Default::default(),
-            developer_mode: Default::default(),
             reduce_motion: Default::default(),
             launch: Default::default(),
             selected_instance: Default::default(),
             selected_account: Default::default(),
-            recent_projects: Default::default(),
-            dev_panel: Default::default(),
             manual_updates: Default::default(),
             bxid_off: Default::default(),
             alert_sound_off: Default::default(),
@@ -140,75 +130,6 @@ pub enum WhilePlaying {
 impl WhilePlaying {
     fn is_default(&self) -> bool {
         *self == Self::Keep
-    }
-}
-
-/// The developer section's panels: the bottom one (Problems, Output, Game log) and the side ones.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub struct DevPanel {
-    /// Height in logical pixels.
-    pub height: u32,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub hidden: bool,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub sidebar_hidden: bool,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub inspector_hidden: bool,
-    /// Widths in logical pixels; 0 keeps the built-in one.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub sidebar_width: u32,
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub inspector_width: u32,
-    /// The content list's name, file, source, side and group columns.
-    #[serde(
-        default,
-        skip_serializing_if = "all_zero",
-        deserialize_with = "any_columns"
-    )]
-    pub columns: [u32; 5],
-    /// The file editor's text size; 0 keeps the built-in one.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub editor_font: u32,
-}
-
-fn is_zero_u32(n: &u32) -> bool {
-    *n == 0
-}
-
-/// Reads a column list of any length, so adding or dropping a column keeps the settings readable.
-fn any_columns<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u32; 5], D::Error> {
-    let found: Vec<u32> = Deserialize::deserialize(d)?;
-    let mut out = [0; 5];
-    for (slot, w) in out.iter_mut().zip(found) {
-        *slot = w;
-    }
-    Ok(out)
-}
-
-fn all_zero(n: &[u32; 5]) -> bool {
-    n.iter().all(|w| *w == 0)
-}
-
-impl DevPanel {
-    pub const DEFAULT_HEIGHT: u32 = 240;
-
-    fn is_default(&self) -> bool {
-        *self == Self::default()
-    }
-}
-
-impl Default for DevPanel {
-    fn default() -> Self {
-        Self {
-            height: Self::DEFAULT_HEIGHT,
-            hidden: false,
-            sidebar_hidden: false,
-            inspector_hidden: false,
-            sidebar_width: 0,
-            inspector_width: 0,
-            columns: [0; 5],
-            editor_font: 0,
-        }
     }
 }
 

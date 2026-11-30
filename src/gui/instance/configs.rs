@@ -104,28 +104,25 @@ impl ConfigsView {
                 let entries = self.menu(node.as_ref(), cx);
                 file_tree::open_menu(*position, entries, cx);
             }
-            TreeEvent::Move { .. } => {}
         }
     }
 
     fn menu(&self, node: Option<&Node>, cx: &mut Context<Self>) -> Vec<MenuEntry> {
         let view = cx.entity().downgrade();
-        let mut entries = Vec::new();
         let Some(node) = node else {
-            let reload = view.clone();
-            entries.push(
+            return vec![
                 MenuEntry::action(t!("configs.reload"), move |_, cx| {
-                    let _ = reload.update(cx, |this, cx| this.reload(cx));
+                    let _ = view.update(cx, |this, cx| this.reload(cx));
                 })
                 .icon(IconName::Refresh),
-            );
-            return entries;
+            ];
         };
+        let mut entries = Vec::new();
         if !node.dir {
-            let (open, path) = (view.clone(), node.path.clone());
+            let path = node.path.clone();
             entries.push(
-                MenuEntry::action(t!("dev.open_file"), move |window, cx| {
-                    let _ = open.update(cx, |this, cx| this.open_file(path.clone(), window, cx));
+                MenuEntry::action(t!("configs.open"), move |window, cx| {
+                    let _ = view.update(cx, |this, cx| this.open_file(path.clone(), window, cx));
                 })
                 .icon(IconName::File),
             );
@@ -313,8 +310,8 @@ impl ConfigsView {
                         head.child(
                             Button::new("config-save")
                                 .size(ButtonSize::Xs)
-                                .label(t!("dev.save"))
-                                .tooltip(t!("dev.save_hint"))
+                                .label(t!("configs.save"))
+                                .tooltip(t!("configs.save_hint"))
                                 .disabled(!*dirty)
                                 .on_click(cx.listener(|this, _, _, cx| this.save(cx))),
                         )
@@ -374,7 +371,7 @@ impl Render for ConfigsView {
                                     .flex_1()
                                     .text_size(px(12.))
                                     .text_color(c.muted)
-                                    .child(t!("dev.files").to_string()),
+                                    .child(t!("configs.files").to_string()),
                             )
                             .child(
                                 Button::new("configs-reload")

@@ -456,7 +456,6 @@ fn discord_card(status: DiscordStatus, cx: &App) -> AnyElement {
 
 impl SettingsView {
     pub(super) fn general(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let c = cx.theme().colors;
         let s = prefs(cx).clone();
         let mode = s.appearance.mode;
         let system = mode == ThemeMode::System;
@@ -568,20 +567,6 @@ impl SettingsView {
                 ),
             );
         }
-        let developer = row(
-            t!("settings.developer_mode").to_string(),
-            Some(t!("settings.developer_mode_hint").into()),
-            Switch::new("developer", s.developer_mode)
-                .large()
-                .accessible(t!("settings.developer_mode").to_string())
-                .on_change(|v, _, cx| write(cx, |s| s.developer_mode = v)),
-            cx,
-        )
-        .px_0()
-        .pt(px(16.))
-        .pb_0()
-        .border_t_1()
-        .border_color(c.border);
         vec![
             section(
                 t!("settings.appearance"),
@@ -601,7 +586,6 @@ impl SettingsView {
                 section(t!("settings.discord"), discord_card(s.discord, cx), cx),
                 cx,
             ),
-            self.mark("developer", developer, cx),
         ]
     }
 }

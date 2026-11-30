@@ -14,7 +14,6 @@ use moonglass::{ContextMenu, MenuEntry, Modal};
 pub enum Route {
     Instance(String),
     Settings,
-    Developer,
     Empty,
 }
 
@@ -238,7 +237,6 @@ impl AppState {
         cx.notify();
     }
 
-    /// Opens an instance on its Worlds tab.
     pub fn show_worlds(&mut self, id: &str, cx: &mut Context<Self>) {
         self.show_worlds = Some(id.to_owned());
         self.navigate(Route::Instance(id.to_owned()), cx);

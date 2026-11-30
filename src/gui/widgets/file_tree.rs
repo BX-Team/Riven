@@ -3,7 +3,7 @@ use std::path::Path;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, AppContext as _, Context, EventEmitter, InteractiveElement as _, IntoElement, MouseButton,
+    App, Context, EventEmitter, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, Pixels, Point, Render, SharedString, StatefulInteractiveElement as _,
     Styled as _, UniformListScrollHandle, Window, div, px, uniform_list,
 };
@@ -25,11 +25,6 @@ impl Node {
     pub fn name(&self) -> &str {
         self.path.rsplit('/').next().unwrap_or(&self.path)
     }
-
-    /// The folder holding it, `""` at the root.
-    pub fn parent(&self) -> &str {
-        self.path.rsplit_once('/').map_or("", |(p, _)| p)
-    }
 }
 
 pub enum TreeEvent {
@@ -39,38 +34,6 @@ pub enum TreeEvent {
         node: Option<Node>,
         position: Point<Pixels>,
     },
-    /// A node dropped on a folder; `to` is `""` for the root.
-    Move {
-        from: String,
-        to: String,
-    },
-}
-
-/// What a dragged row carries.
-#[derive(Clone)]
-struct Dragged {
-    path: String,
-    name: SharedString,
-}
-
-struct Ghost(SharedString);
-
-impl Render for Ghost {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let c = cx.theme().colors;
-        h_flex()
-            .gap(px(6.))
-            .px(px(8.))
-            .py(px(3.))
-            .rounded(px(5.))
-            .bg(c.panel)
-            .border_1()
-            .border_color(c.accent)
-            .text_size(px(12.))
-            .text_color(c.text)
-            .child(icon(IconName::File, c.muted).size(px(13.)))
-            .child(self.0.clone())
-    }
 }
 
 pub fn is_image(path: &str) -> bool {
@@ -93,7 +56,6 @@ pub struct FileTree {
     active: Option<String>,
     /// Indexes of the nodes whose folders are all open.
     shown: Vec<usize>,
-    movable: bool,
     scroll: UniformListScrollHandle,
 }
 
@@ -107,15 +69,8 @@ impl FileTree {
             expanded: HashSet::new(),
             active: None,
             shown: Vec::new(),
-            movable: false,
             scroll: UniformListScrollHandle::new(),
         }
-    }
-
-    /// Lets rows be dragged onto folders.
-    pub fn movable(mut self) -> Self {
-        self.movable = true;
-        self
     }
 
     pub fn set_nodes(&mut self, nodes: Vec<Node>, cx: &mut Context<Self>) {
@@ -128,14 +83,6 @@ impl FileTree {
             self.active = path;
             cx.notify();
         }
-    }
-
-    /// Opens `path` and every folder above it.
-    pub fn reveal(&mut self, path: &str, cx: &mut Context<Self>) {
-        for dir in ancestors(path) {
-            self.expanded.insert(dir.to_owned());
-        }
-        self.refresh(cx);
     }
 
     pub fn expand(&mut self, path: &str, cx: &mut Context<Self>) {
@@ -208,30 +155,6 @@ impl FileTree {
             )
             .child(icon(glyph, c.muted).size(px(13.)))
             .child(div().truncate().child(node.name().to_owned()));
-        let row = if self.movable {
-            let dragged = Dragged {
-                path: node.path.clone(),
-                name: node.name().to_owned().into(),
-            };
-            let row = row.on_drag(dragged, |d, _, _, cx| cx.new(|_| Ghost(d.name.clone())));
-            if node.dir {
-                let to = node.path.clone();
-                row.drag_over::<Dragged>(move |style, _, _, cx| {
-                    style.bg(cx.theme().colors.accent.opacity(0.18))
-                })
-                .on_drop(cx.listener(move |_, dragged: &Dragged, _, cx| {
-                    cx.stop_propagation();
-                    cx.emit(TreeEvent::Move {
-                        from: dragged.path.clone(),
-                        to: to.clone(),
-                    });
-                }))
-            } else {
-                row
-            }
-        } else {
-            row
-        };
         Some(row.into_any_element())
     }
 }
@@ -239,7 +162,6 @@ impl FileTree {
 impl Render for FileTree {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mono = cx.theme().mono.clone();
-        let movable = self.movable;
         div()
             .id(SharedString::from(format!("{}-area", self.id)))
             .relative()
@@ -255,14 +177,6 @@ impl Render for FileTree {
                     });
                 }),
             )
-            .when(movable, |area| {
-                area.on_drop(cx.listener(|_, dragged: &Dragged, _, cx| {
-                    cx.emit(TreeEvent::Move {
-                        from: dragged.path.clone(),
-                        to: String::new(),
-                    });
-                }))
-            })
             .child(
                 uniform_list(
                     SharedString::from(format!("{}-list", self.id)),

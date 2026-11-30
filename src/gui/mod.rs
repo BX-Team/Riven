@@ -1,6 +1,5 @@
 mod accounts;
 mod common;
-mod dev;
 mod instance;
 mod play;
 mod settings;
@@ -38,7 +37,6 @@ pub fn run(arg: Option<String>) -> ExitCode {
     });
     app.run(move |cx| {
         moonglass::init(cx);
-        dev::init(cx);
         shell::app::init(cx);
         let state = AppState::init(cx);
         play::PlayState::init(cx);

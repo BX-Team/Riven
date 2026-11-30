@@ -110,7 +110,6 @@ const INDEX: &[(&str, Page, &str, &str)] = &[
         "Launcher",
         "restore",
     ),
-    ("Developer mode", Page::General, "", "developer"),
     (
         "Discord status (Rich Presence)",
         Page::General,
@@ -243,7 +242,6 @@ pub struct Prefs {
     restore: bool,
     auto_updates: bool,
     checked: bool,
-    developer: bool,
     backup_worlds: bool,
     backup_copies: u32,
     bxid: bool,
@@ -297,7 +295,6 @@ impl Prefs {
             restore: true,
             auto_updates: true,
             checked: false,
-            developer: false,
             backup_worlds: false,
             backup_copies: 3,
             bxid: true,
@@ -1255,7 +1252,6 @@ impl Demo {
     }
 
     fn general(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let c = cx.theme().colors;
         let view = cx.entity().downgrade();
         let toggle = |id: &'static str, on: bool, set: fn(&mut Prefs, bool)| {
             let view = view.clone();
@@ -1349,18 +1345,6 @@ impl Demo {
                 ),
             );
         }
-        let developer = row(
-            "Developer mode",
-            Some("Pack projects, releases and Git"),
-            toggle("developer", self.prefs.developer, |p, on| p.developer = on)
-                .accessible("Developer mode"),
-            cx,
-        )
-        .px_0()
-        .pt(px(16.))
-        .pb_0()
-        .border_t_1()
-        .border_color(c.border);
         vec![
             section(
                 "Appearance",
@@ -1380,7 +1364,6 @@ impl Demo {
                 section("Discord status", self.discord_card(cx), cx),
                 cx,
             ),
-            self.mark("developer", developer, cx),
         ]
     }
 

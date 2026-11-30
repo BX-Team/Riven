@@ -12,7 +12,6 @@ use crate::gui::common::assets;
 use crate::gui::common::session;
 use crate::gui::common::sharp;
 use crate::gui::common::state::{AppState, Route};
-use crate::gui::dev::DevView;
 use crate::gui::instance::InstanceView;
 use crate::gui::instance::create;
 use crate::gui::instance::settings;
@@ -52,8 +51,6 @@ pub struct RivenApp {
     state: Entity<AppState>,
     instance: Option<Entity<InstanceView>>,
     settings: Entity<SettingsView>,
-    /// Created the first time the developer section opens.
-    dev: Option<Entity<DevView>>,
     /// The route seen last, so settings open on their first page each time.
     route: Route,
     /// Holds focus when nothing else does, so the window-wide shortcuts reach the app.
@@ -85,7 +82,6 @@ impl RivenApp {
             state,
             instance: None,
             settings,
-            dev: None,
             route: Route::Empty,
             focus: cx.focus_handle(),
             modal_focus: 0,
@@ -118,9 +114,6 @@ impl RivenApp {
             });
         }
         self.route = route;
-        if self.state.read(cx).route == Route::Developer && self.dev.is_none() {
-            self.dev = Some(cx.new(|cx| DevView::new(window, cx)));
-        }
         let state = self.state.read(cx);
         let Route::Instance(id) = &state.route else {
             return;
@@ -146,10 +139,8 @@ impl RivenApp {
     }
 
     /// Escape or the mouse's back button: closes the topmost popup, else leaves settings.
-    /// In the developer section only the mouse button acts, going back to the previous tab;
-    /// Escape belongs to the editor there.
-    fn back(state: &Entity<AppState>, dev: Option<&Entity<DevView>>, cx: &mut App) {
-        let tab_back = state.update(cx, |s, cx| {
+    fn back(state: &Entity<AppState>, cx: &mut App) {
+        state.update(cx, |s, cx| {
             if s.context_menu.is_some() {
                 s.close_context_menu(cx);
             } else if s.modal.is_some() {
@@ -157,14 +148,8 @@ impl RivenApp {
             } else if s.route == Route::Settings {
                 let home = s.home();
                 s.navigate(home, cx);
-            } else {
-                return s.route == Route::Developer;
             }
-            false
         });
-        if tab_back && let Some(dev) = dev {
-            dev.update(cx, |dev, cx| dev.go_back(cx));
-        }
     }
 
     fn open_settings(&mut self, _: &OpenSettings, _: &mut Window, cx: &mut Context<Self>) {
@@ -178,7 +163,7 @@ impl RivenApp {
         });
     }
 
-    /// Only from the library: settings and the developer section hide the sidebar it belongs to.
+    /// Only from the library: settings hide the sidebar it belongs to.
     fn new_instance(&mut self, _: &NewInstance, window: &mut Window, cx: &mut Context<Self>) {
         let state = self.state.read(cx);
         if state.modal.is_none() && matches!(state.route, Route::Instance(_) | Route::Empty) {
@@ -211,7 +196,6 @@ impl RivenApp {
         let c = cx.theme().colors;
         let state = self.state.read(cx);
         let route = state.route.clone();
-        let developer = state.settings.developer_mode;
         let entries: Vec<(String, String, bool, Option<std::path::PathBuf>)> = state
             .instances
             .iter()
@@ -294,7 +278,6 @@ impl RivenApp {
             cx,
         );
         let settings_handle = self.state.clone();
-        let dev_handle = self.state.clone();
         v_flex()
             .w(px(SIDEBAR_WIDTH))
             .flex_none()
@@ -314,16 +297,6 @@ impl RivenApp {
                     .overflow_y_scroll()
                     .child(list),
             )
-            .when(developer, |col| {
-                col.child(
-                    nav_row("open-developer", false, window, cx)
-                        .child(icon(IconName::Code, c.text2))
-                        .child(t!("sidebar.developer").to_string())
-                        .on_click(move |_, _, cx| {
-                            Self::navigate(&dev_handle, Route::Developer, cx)
-                        }),
-                )
-            })
             .child(
                 nav_row("open-settings", false, window, cx)
                     .child(icon(IconName::Settings, c.text2))
@@ -341,10 +314,6 @@ impl RivenApp {
                 None => div().into_any_element(),
             },
             Route::Settings => self.settings.clone().cached(full()).into_any_element(),
-            Route::Developer => match &self.dev {
-                Some(view) => view.clone().cached(full()).into_any_element(),
-                None => div().into_any_element(),
-            },
             Route::Empty => placeholder(
                 IconName::Package,
                 t!("library.empty_title").into(),
@@ -450,7 +419,7 @@ fn drop_zone(cx: &App) -> impl IntoElement {
 }
 
 /// The mouse's back button, heard over the whole window, the modal backdrop included.
-fn back_button(state: Entity<AppState>, dev: Option<Entity<DevView>>) -> impl IntoElement {
+fn back_button(state: Entity<AppState>) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |_, _, window, _| {
@@ -458,7 +427,7 @@ fn back_button(state: Entity<AppState>, dev: Option<Entity<DevView>>) -> impl In
                 if phase == DispatchPhase::Bubble
                     && e.button == MouseButton::Navigate(NavigationDirection::Back)
                 {
-                    RivenApp::back(&state, dev.as_ref(), cx);
+                    RivenApp::back(&state, cx);
                 }
             });
         },
@@ -573,7 +542,7 @@ impl Render for RivenApp {
             title_bar = title_bar.actions(update);
         }
         let route_key = SharedString::from(format!("route:{route:?}"));
-        let body = if matches!(route, Route::Settings | Route::Developer) {
+        let body = if route == Route::Settings {
             moonglass::motion::enter(
                 route_key,
                 div().size_full().child(self.render_content(cx)),
@@ -622,7 +591,7 @@ impl Render for RivenApp {
             .track_focus(&self.focus)
             .on_action({
                 let state = self.state.clone();
-                move |_: &Back, _, cx| Self::back(&state, None, cx)
+                move |_: &Back, _, cx| Self::back(&state, cx)
             })
             .on_action(cx.listener(Self::open_settings))
             .on_action(cx.listener(Self::new_instance))
@@ -655,7 +624,7 @@ impl Render for RivenApp {
                 )
             })
             .child(drop_zone(cx))
-            .child(back_button(back, self.dev.clone()))
+            .child(back_button(back))
             .when_some(context, |root, menu| {
                 let state = self.state.clone();
                 root.child(moonglass::context_menu(
