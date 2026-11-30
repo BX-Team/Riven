@@ -30,7 +30,7 @@ A native Minecraft launcher and modpack toolkit in pure Rust — install, update
 - **Own pack format** — one `riven.json` with pinned versions and hashes, edited through the CLI.
 - **Sources** — Modrinth, GitHub Releases, direct URLs and local files, with dependency resolution and conflict checks.
 - **Fast, safe updates** — release channels, a tiny pointer checked with ETag, content-addressed downloads, ed25519 signatures.
-- **Pack authoring in the CLI** — content, groups, releases and signing.
+- **Pack authoring in the CLI** — content, groups, releases and signing, plus `riven test` to play the pack as it is in a launcher instance.
 - **Servers and Nix** — headless `riven install --side server`, and a Nix library that builds a pack without a fixed-output hash.
 
 ## 📦 Installation

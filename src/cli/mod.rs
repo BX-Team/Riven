@@ -6,6 +6,7 @@ mod output;
 mod project;
 mod release;
 mod sync;
+mod test;
 mod upgrade;
 
 use std::path::PathBuf;
@@ -146,6 +147,15 @@ enum Command {
         /// Accept every suggested change without asking.
         #[arg(long, short)]
         yes: bool,
+    },
+    /// Build the pack as it is and play it in its test instance of the launcher.
+    Test {
+        /// Instead of playing, copy configs the test instance changed back into `overrides/`.
+        #[arg(long)]
+        pull: bool,
+        /// With `--pull`, also take config files the game created.
+        #[arg(long, requires = "pull")]
+        new: bool,
     },
     /// Bump the pack version.
     Bump {
@@ -439,6 +449,8 @@ async fn dispatch(command: Command, out: &Output) -> anyhow::Result<ExitCode> {
         Command::Check => author::check(out).await,
         Command::Import { format, source } => import::import(out, format, &source).await,
         Command::Migrate { minecraft, yes } => author::migrate(out, minecraft, yes).await,
+        Command::Test { pull: false, .. } => test::run(out).await,
+        Command::Test { pull: true, new } => test::pull(out, new),
         Command::Bump { to } => author::bump(out, &to),
         Command::Install(args) => sync::install(out, args).await,
         Command::Status { dir } => sync::status(out, dir).await,

@@ -7,7 +7,10 @@ use super::Cli;
 
 /// Subcommands of `riven --help` by what they work on, in the order they are listed.
 const SECTIONS: &[(&str, &[&str])] = &[
-    ("Pack", &["init", "import", "migrate", "bump", "check"]),
+    (
+        "Pack",
+        &["init", "import", "migrate", "bump", "check", "test"],
+    ),
     (
         "Content",
         &[
