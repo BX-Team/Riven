@@ -14,7 +14,7 @@ use moonglass::{Button, ButtonSize, h_flex, v_flex};
 /// "Sign in with Microsoft": shows the device code, waits for the player to enter it.
 pub struct AddMicrosoft {
     code: Option<riven_launch::accounts::DeviceCode>,
-    error: Option<(SharedString, SharedString)>,
+    error: Option<Failure>,
     back: Option<Back>,
     _task: Option<gpui::Task<()>>,
 }
@@ -34,46 +34,72 @@ impl AddMicrosoft {
     fn start(&mut self, cx: &mut Context<Self>) {
         self.code = None;
         self.error = None;
-        let (code_tx, code_rx) = tokio::sync::oneshot::channel();
-        let code_tx = std::sync::Mutex::new(Some(code_tx));
-        let signed_in = runtime::spawn(async move {
-            riven_launch::accounts::sign_in(move |code| {
-                if let Some(tx) = code_tx.lock().ok().and_then(|mut t| t.take()) {
-                    let _ = tx.send(code);
-                }
-            })
-            .await
-        });
-        self._task = Some(cx.spawn(async move |this, cx| {
-            if let Ok(code) = code_rx.await {
-                let _ = this.update(cx, |this, cx| {
-                    let view = cx.entity_id();
-                    moonglass::copy::copy("ms-copy".into(), code.code.clone(), view, cx);
-                    cx.open_url(&code.url);
-                    this.code = Some(code);
-                    cx.notify();
-                });
-            }
-            let result = signed_in.await;
-            let _ = this.update(cx, |this, cx| match result {
-                Ok(Ok(account)) => {
-                    AppState::global(cx).update(cx, |s, cx| s.add_account(account, cx));
-                    leave(this.back.as_ref(), cx);
-                }
-                Ok(Err(e)) => {
-                    tracing::warn!("{e}");
-                    this.error = Some(ms_failure(&e));
+        self._task = Some(sign_in(
+            "ms-copy",
+            cx,
+            |this, code, cx| {
+                this.code = Some(code);
+                cx.notify();
+            },
+            |this, result, cx| match result {
+                Ok(()) => leave(this.back.as_ref(), cx),
+                Err(error) => {
+                    this.error = Some(error);
                     cx.notify();
                 }
-                Err(_) => {}
-            });
-        }));
+            },
+        ));
         cx.notify();
     }
 }
 
+/// A failed sign-in's title and what to do about it.
+pub(crate) type Failure = (SharedString, SharedString);
+
+/// Signs in with Microsoft: `code` gets the device code, copied for button `copy_id` and opened in
+/// the browser; `done` hears the account or why not. Dropping the task stops listening.
+pub(crate) fn sign_in<V: 'static>(
+    copy_id: &'static str,
+    cx: &mut Context<V>,
+    code: impl FnOnce(&mut V, riven_launch::accounts::DeviceCode, &mut Context<V>) + 'static,
+    done: impl FnOnce(&mut V, Result<(), Failure>, &mut Context<V>) + 'static,
+) -> gpui::Task<()> {
+    let (code_tx, code_rx) = tokio::sync::oneshot::channel();
+    let code_tx = std::sync::Mutex::new(Some(code_tx));
+    let signed_in = runtime::spawn(async move {
+        riven_launch::accounts::sign_in(move |code| {
+            if let Some(tx) = code_tx.lock().ok().and_then(|mut t| t.take()) {
+                let _ = tx.send(code);
+            }
+        })
+        .await
+    });
+    cx.spawn(async move |this, cx| {
+        if let Ok(device) = code_rx.await {
+            let _ = this.update(cx, |this, cx| {
+                let view = cx.entity_id();
+                moonglass::copy::copy(copy_id.into(), device.code.clone(), view, cx);
+                cx.open_url(&device.url);
+                code(this, device, cx);
+            });
+        }
+        let result = signed_in.await;
+        let _ = this.update(cx, |this, cx| match result {
+            Ok(Ok(account)) => {
+                AppState::global(cx).update(cx, |s, cx| s.add_account(account, cx));
+                done(this, Ok(()), cx);
+            }
+            Ok(Err(e)) => {
+                tracing::warn!("{e}");
+                done(this, Err(ms_failure(&e)), cx);
+            }
+            Err(_) => {}
+        });
+    })
+}
+
 /// A failed Microsoft sign-in in the player's language; anything unforeseen keeps its own text.
-fn ms_failure(e: &riven_launch::LaunchError) -> (SharedString, SharedString) {
+fn ms_failure(e: &riven_launch::LaunchError) -> Failure {
     use riven_launch::LaunchError;
     use riven_launch::accounts::Refusal;
     let (title, hint) = match e {

@@ -96,11 +96,7 @@ impl InstanceSettings {
     /// What the launcher sets for a group, as an inherited card's summary says it.
     fn inherited(group: Group, global: &LaunchSettings) -> String {
         match group {
-            Group::Memory => format!(
-                "{} – {}",
-                amount(global.memory.min),
-                amount(global.memory.max)
-            ),
+            Group::Memory => amount(global.memory.max),
             Group::Java => match &global.java {
                 JavaChoice::Auto => t!("instance_settings.java_auto").into(),
                 JavaChoice::Path { path } => path.clone(),
@@ -338,15 +334,7 @@ impl InstanceSettings {
     }
 
     fn memory_body(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let min = self.instance.overrides.memory.map_or(0, |m| m.min);
-        launch_settings::memory_bar(
-            "instance-memory",
-            &self.memory,
-            self.memory_max,
-            min,
-            window,
-            cx,
-        )
+        launch_settings::memory_bar("instance-memory", &self.memory, self.memory_max, window, cx)
     }
 
     fn window_body(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -404,7 +392,8 @@ impl InstanceSettings {
             wrapper,
             format!(
                 "java -Xms{}M -Xmx{}M … net.minecraft.client.main.Main",
-                memory.min, memory.max
+                riven_launch::game::min_memory_mb(memory.max),
+                memory.max
             ),
         ]
         .into_iter()

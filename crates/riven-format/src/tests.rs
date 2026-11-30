@@ -223,3 +223,12 @@ fn settings_read_column_lists_of_any_length() {
     assert_eq!(read("[1, 2, 3, 4]"), [1, 2, 3, 4, 0]);
     assert_eq!(read("[1, 2, 3, 4, 5, 6]"), [1, 2, 3, 4, 5]);
 }
+
+#[test]
+fn settings_with_a_saved_minimum_memory_still_read() {
+    let settings: crate::Settings = crate::from_str(
+        r#"{"format":1,"launch":{"java":{"type":"auto"},"memory":{"min":2048,"max":6144},"window":{"width":1280,"height":720}}}"#,
+    )
+    .unwrap();
+    assert_eq!(settings.launch.memory.max, 6144);
+}

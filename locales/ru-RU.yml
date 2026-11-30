@@ -121,20 +121,46 @@ screenshots:
   loading: Читаем скриншоты…
   none: Скриншотов пока нет; в игре их делает F2
 welcome:
-  title: Добро пожаловать в Riven Launcher
+  title: Первая настройка
+  step_of: "ШАГ %{n} ИЗ %{total}"
+  step_look: Внешний вид
+  step_java: Java и память
+  step_account: Аккаунт
+  step_ready: Готово
+  later: Всё это можно поменять позже в настройках.
   look: Язык и оформление
-  java_title: Java и память
-  account: Аккаунт
-  java: Java
-  memory: Память для игры
-  account_hint: Войдите через Microsoft, чтобы играть на лицензионных серверах, или добавьте офлайн-ник для одиночной игры и офлайн-серверов. Это можно сделать и позже из нижней панели.
-  skip: Пропустить
-  back: Назад
-  next: Далее
-  done: Начать
+  look_hint: Тему видно сразу — окно перекрашивается, пока вы выбираете.
+  java_hint: "Обычно ничего менять не нужно: Riven подберёт Java сам."
+  account_hint: Войдите через Microsoft для лицензионных серверов или задайте офлайн-ник.
   ready: Всё готово
   hello: "Привет, %{name}!"
-  hello_anon: Всё готово!
+  ready_hint: Выберите, с чего начать. Остальное — в Библиотеке.
+  language_system: "Как в системе — %{name}"
+  mode_system: как в системе
+  mode_light: светлое
+  mode_dark: тёмное
+  theme_system: Системное
+  dark_hint: когда система в тёмном режиме
+  light_hint: когда система в светлом режиме
+  java_auto: Авто
+  no_account: не добавлен
+  kind_microsoft: Microsoft · лицензия
+  main_account: Основной
+  microsoft_hint: "Лицензия: скины, онлайн-серверы и Realms."
+  offline: Офлайн-аккаунт
+  offline_hint: "Только ник: одиночная игра и офлайн-серверы."
+  ms_confirm: Подтвердите вход в браузере
+  ms_confirm_hint: "Мы открыли страницу Microsoft и скопировали код. Если страница не открылась — введите код на %{site}"
+  nick: Ник в игре
+  nick_placeholder: Например, Steve_42
+  nick_rules: "3–16 символов: латиница, цифры и _"
+  nick_exists: Такой аккаунт уже есть
+  nick_ok: Подходит
+  accounts_later: Аккаунты потом добавляются и переключаются из панели внизу лаунчера.
+  summary_look: Тема
+  account_microsoft: "%{name} · Microsoft"
+  account_offline: "%{name} · офлайн"
+  change: Изменить
   where_to_start: С чего начнём?
   start_modrinth: Пак с Modrinth
   start_modrinth_hint: Найдите готовый модпак и поставьте его в один клик
@@ -143,6 +169,9 @@ welcome:
   start_import: Импорт
   start_import_hint: "Файл .mrpack или .riven, ссылка на пак или экспорт из Prism"
   developer_tip: Собираете свои паки? Режим разработчика включается в Настройках → Расширенные.
+  skip: Пропустить настройку
+  back: Назад
+  next: Далее
 memory:
   mb: "%{n} МБ"
   gb: "%{n} ГБ"
@@ -416,7 +445,6 @@ settings:
   jvm_args_hint: "через пробел"
   remove_java: Удалить
   memory: Память
-  memory_min: Минимум
   memory_max: Максимум
   window: Окно игры
   window_fullscreen: Полноэкранный режим

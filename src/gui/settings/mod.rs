@@ -25,6 +25,7 @@ use rust_i18n::t;
 use crate::gui::common::state::AppState;
 use crate::gui::shell::app::{SIDEBAR_WIDTH, nav_row};
 use crate::gui::widgets::java_picker::JavaPicker;
+use crate::gui::widgets::memory_slider;
 use launch::{AREAS, EnvRow, FIELDS, Text};
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{self, IconName, Tabs, TextField, W_SEMIBOLD, caption, h_flex, icon, v_flex};
@@ -309,21 +310,15 @@ impl SettingsView {
         java.update(cx, |j, _| j.set_compact());
         let memory_max = prefs(cx).launch.memory.max;
         let memory = cx.new(|_| {
-            SliderState::new()
-                .min(0.)
-                .max(launch::memory_cap(memory_max) as f32)
-                .step(launch::MEMORY_STEP as f32)
+            memory_slider::scale_state(launch::memory_cap(memory_max))
                 .default_value(memory_max as f32)
         });
         subs.push(cx.subscribe(&memory, |this, _, event: &SliderEvent, cx| {
             let (SliderEvent::Change(v) | SliderEvent::Release(v)) = event;
-            let max = (v.end().round() as u32).max(launch::MEMORY_STEP);
+            let max = (v.end().round() as u32).max(memory_slider::FLOOR);
             this.memory_max = max;
             if let SliderEvent::Release(_) = event {
-                write(cx, |s| {
-                    s.launch.memory.max = max;
-                    s.launch.memory.min = s.launch.memory.min.min(max);
-                });
+                write(cx, |s| s.launch.memory.max = max);
             }
             cx.notify();
         }));

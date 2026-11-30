@@ -21,6 +21,11 @@ use crate::{LaunchError, io};
 /// Lines of the game's output kept for explaining a crash: the JVM prints its last words there.
 const OUTPUT_TAIL: usize = 500;
 
+/// The heap the game starts with: 1 GB, or all of a smaller maximum.
+pub fn min_memory_mb(max: u32) -> u32 {
+    max.min(1024)
+}
+
 /// What a launch is busy with, in order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
@@ -517,7 +522,7 @@ pub async fn play(
         game_dir: game_dir.clone(),
         natives_dir: store.dir(id).join("natives"),
         session,
-        min_memory_mb: settings.memory.min,
+        min_memory_mb: min_memory_mb(settings.memory.max),
         max_memory_mb: settings.memory.max,
         jvm_args: settings.jvm_args.clone(),
         launcher_jvm_args,
@@ -630,9 +635,8 @@ fn unix_now() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-/// The game an earlier launcher started for `id` when it still runs.
-///
-/// One that ended meanwhile gets its play time recorded, up to its log's last write.
+/// The game an earlier launcher started for `id` when it still runs; one that ended meanwhile
+/// gets its play time recorded, up to its log's last write.
 pub fn running(store: &Instances, id: &str) -> Option<Running> {
     let path = running_path(store, id);
     let text = std::fs::read_to_string(&path).ok()?;

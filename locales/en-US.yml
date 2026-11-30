@@ -121,20 +121,46 @@ screenshots:
   loading: Reading screenshots…
   none: No screenshots yet; press F2 in the game to take one
 welcome:
-  title: Welcome to Riven Launcher
+  title: First-time setup
+  step_of: "STEP %{n} OF %{total}"
+  step_look: Look
+  step_java: Java and memory
+  step_account: Account
+  step_ready: Done
+  later: You can change all of this later in Settings.
   look: Language and look
-  java_title: Java and memory
-  account: Account
-  java: Java
-  memory: Memory for the game
-  account_hint: Sign in with Microsoft to play on licensed servers, or add an offline name for single player and offline servers. You can do this later from the bar at the bottom.
-  skip: Skip
-  back: Back
-  next: Next
-  done: Start
+  look_hint: The theme shows right away — the window repaints as you pick.
+  java_hint: "Usually there is nothing to change: Riven picks Java itself."
+  account_hint: Sign in with Microsoft for licensed servers, or set an offline name.
   ready: All set
   hello: "Hi, %{name}!"
-  hello_anon: All set!
+  ready_hint: Pick where to start. Everything else is in the Library.
+  language_system: "System — %{name}"
+  mode_system: system
+  mode_light: light
+  mode_dark: dark
+  theme_system: System
+  dark_hint: when the system is dark
+  light_hint: when the system is light
+  java_auto: Auto
+  no_account: not added
+  kind_microsoft: Microsoft · licensed
+  main_account: Main
+  microsoft_hint: "Licensed: skins, online servers and Realms."
+  offline: Offline account
+  offline_hint: "Just a name: single player and offline servers."
+  ms_confirm: Confirm the sign-in in your browser
+  ms_confirm_hint: "We opened the Microsoft page and copied the code. If the page did not open, enter the code at %{site}"
+  nick: In-game name
+  nick_placeholder: For example, Steve_42
+  nick_rules: "3–16 characters: Latin letters, digits and _"
+  nick_exists: This account is already here
+  nick_ok: Looks good
+  accounts_later: Add and switch accounts later from the bar at the bottom of the launcher.
+  summary_look: Theme
+  account_microsoft: "%{name} · Microsoft"
+  account_offline: "%{name} · offline"
+  change: Change
   where_to_start: Where shall we start?
   start_modrinth: Modrinth pack
   start_modrinth_hint: Find a ready modpack and install it in one click
@@ -143,6 +169,9 @@ welcome:
   start_import: Import
   start_import_hint: "An .mrpack or .riven file, a pack link or a Prism export"
   developer_tip: Building your own packs? Turn on developer mode in Settings → Advanced.
+  skip: Skip setup
+  back: Back
+  next: Next
 memory:
   mb: "%{n} MB"
   gb: "%{n} GB"
@@ -416,7 +445,6 @@ settings:
   jvm_args_hint: "separated by spaces"
   remove_java: Remove
   memory: Memory
-  memory_min: Minimum
   memory_max: Maximum
   window: Game window
   window_fullscreen: Fullscreen

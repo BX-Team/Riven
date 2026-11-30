@@ -23,6 +23,7 @@ use crate::gui::common::state::AppState;
 use crate::gui::settings::launch::{self as launch_settings, EnvRow};
 use crate::gui::widgets::dialog;
 use crate::gui::widgets::java_picker::JavaPicker;
+use crate::gui::widgets::memory_slider;
 use crate::gui::widgets::tiles;
 use export::ExportPanel;
 use files::FilesPanel;
@@ -208,21 +209,17 @@ impl InstanceSettings {
 
         let memory_max = effective.memory.max;
         let memory = cx.new(|_| {
-            SliderState::new()
-                .min(0.)
-                .max(launch_settings::memory_cap(memory_max) as f32)
-                .step(launch_settings::MEMORY_STEP as f32)
+            memory_slider::scale_state(launch_settings::memory_cap(memory_max))
                 .default_value(memory_max as f32)
         });
         subs.push(cx.subscribe(&memory, |this, _, event: &SliderEvent, cx| {
             let (SliderEvent::Change(v) | SliderEvent::Release(v)) = event;
-            let max = (v.end().round() as u32).max(launch_settings::MEMORY_STEP);
+            let max = (v.end().round() as u32).max(memory_slider::FLOOR);
             this.memory_max = max;
             if let SliderEvent::Release(_) = event
                 && let Some(memory) = &mut this.instance.overrides.memory
             {
                 memory.max = max;
-                memory.min = memory.min.min(max);
                 this.save(cx);
             }
             cx.notify();

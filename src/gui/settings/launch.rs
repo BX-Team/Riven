@@ -19,7 +19,7 @@ use crate::gui::common::runtime;
 use crate::gui::common::session::Session;
 use crate::gui::common::state::AppState;
 use crate::gui::widgets::java_picker::{self, JavaPicker};
-use crate::gui::widgets::memory_slider::amount;
+use crate::gui::widgets::memory_slider::{self, amount};
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     self, Button, ButtonSize, ContainScroll as _, Dropdown, IconName, MenuItem, Switch, TextArea,
@@ -32,15 +32,15 @@ const JAVA_ROWS: f32 = 5.;
 const JAVA_ROW: f32 = 50.;
 const JAVA_GAP: f32 = 2.;
 
-/// The labels under the memory bar, each at its own spot: 0, whole-gigabyte ticks, and the total.
-fn scale(cap: u32, tick: u32, mono: SharedString, cx: &App) -> impl IntoElement {
+/// The labels under the memory bar, each at its own spot: the floor, doubling gigabytes, and the total.
+fn scale(cap: u32, mono: SharedString, cx: &App) -> impl IntoElement {
     let c = cx.theme().colors;
     let at = |mb: u32, text: String| {
         // A zero-wide box at the value, so the label centers on it.
         div()
             .absolute()
             .top_0()
-            .left(relative(mb as f32 / cap as f32))
+            .left(relative(memory_slider::position(mb as f32, cap)))
             .w(px(0.))
             .flex()
             .justify_center()
@@ -52,11 +52,18 @@ fn scale(cap: u32, tick: u32, mono: SharedString, cx: &App) -> impl IntoElement 
         .font_family(mono)
         .text_size(px(11.))
         .text_color(c.muted)
-        .child(div().absolute().left_0().top_0().child("0"))
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .top_0()
+                .child(amount(memory_slider::FLOOR)),
+        )
         .children(
-            (1..=3)
-                .map(|i| tick * i)
-                .filter(|mb| *mb < cap / 8 * 7)
+            (0..)
+                .map(|i| 1024 << i)
+                .take_while(|mb| memory_slider::position(*mb as f32, cap) < 0.8)
+                .filter(|mb| memory_slider::position(*mb as f32, cap) > 0.12)
                 .map(|mb| at(mb, amount(mb))),
         )
         .child(
@@ -68,16 +75,13 @@ fn scale(cap: u32, tick: u32, mono: SharedString, cx: &App) -> impl IntoElement 
         )
 }
 
-/// The memory bar moves in half-gigabyte steps.
-pub(crate) const MEMORY_STEP: u32 = 512;
-
 /// The top of the memory bar: the installed memory in whole gigabytes, or more if already set higher.
 pub(crate) fn memory_cap(max: u32) -> u32 {
     riven_launch::java::total_memory_mb()
         .map(|t| t / 1024 * 1024)
         .unwrap_or(32 * 1024)
         .max(max)
-        .max(MEMORY_STEP * 4)
+        .max(memory_slider::FLOOR * 4)
 }
 
 /// The memory bar dragged to set the most memory, its scale, and a warning past half the RAM.
@@ -85,15 +89,40 @@ pub(crate) fn memory_bar(
     key: &str,
     slider: &Entity<SliderState>,
     max: u32,
-    min: u32,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
     let c = cx.theme().colors;
     let mono = cx.theme().mono.clone();
     let installed = riven_launch::java::total_memory_mb();
+    v_flex()
+        .gap(px(14.))
+        .child(memory_track(key, slider, max, window, cx))
+        .child(scale(memory_cap(max), mono, cx))
+        .when(installed.is_some_and(|t| max > t / 2), |col| {
+            col.child(
+                h_flex()
+                    .gap(px(8.))
+                    .text_size(px(12.))
+                    .text_color(c.warn)
+                    .child(icon(IconName::Alert, c.warn).size(px(14.)))
+                    .child(t!("settings.memory_warn").to_string()),
+            )
+        })
+        .into_any_element()
+}
+
+/// The bar alone: filled up to the most memory, dragged to change it.
+pub(crate) fn memory_track(
+    key: &str,
+    slider: &Entity<SliderState>,
+    max: u32,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let c = cx.theme().colors;
     let cap = memory_cap(max);
-    let share = |mb: f32| relative(mb / cap as f32);
+    let share = |mb: f32| relative(memory_slider::position(mb, cap));
     // The value moves in steps; the fill glides between them.
     let shown = motion::glide(
         SharedString::from(format!("{key}-fill")),
@@ -101,9 +130,7 @@ pub(crate) fn memory_bar(
         window,
         cx,
     );
-    // Ticks at whole gigabytes, a quarter of the bar apart: 8, 16, 24 for 31 GB.
-    let tick = (cap / 4 + 512) / 1024 * 1024;
-    let bar = Slider::new(slider)
+    Slider::new(slider)
         .w_full()
         .accessibility_label(t!("settings.memory_max").to_string())
         .child(
@@ -131,33 +158,73 @@ pub(crate) fn memory_bar(
                                 .bg(c.accent.opacity(0.22))
                                 .border_r_2()
                                 .border_color(c.accent),
+                        ),
+                ),
+        )
+        .into_any_element()
+}
+
+/// The most memory as a big number over a bar dragged to change it, with the machine's total under it.
+pub(crate) fn memory_card(
+    key: &str,
+    slider: &Entity<SliderState>,
+    max: u32,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let c = cx.theme().colors;
+    let installed = riven_launch::java::total_memory_mb();
+    let strong = |text: String| {
+        div()
+            .text_color(c.text)
+            .font_weight(FontWeight::BOLD)
+            .child(text)
+    };
+    v_flex()
+        .gap(px(14.))
+        .px(px(20.))
+        .py(px(18.))
+        .rounded(px(12.))
+        .border_1()
+        .border_color(edge(cx))
+        .bg(super::card_bg(cx))
+        .child(
+            h_flex()
+                .items_end()
+                .gap(px(16.))
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .child(card_title(t!("settings.memory")))
+                        .child(
+                            div()
+                                .mt(px(4.))
+                                .text_size(px(30.))
+                                .font_weight(FontWeight::BOLD)
+                                .child(amount(max)),
                         )
                         .child(
                             div()
-                                .absolute()
-                                .left_0()
-                                .top_0()
-                                .bottom_0()
-                                .w(share(min.min(max) as f32))
-                                .rounded_l(px(7.))
-                                .bg(c.accent.opacity(0.4)),
+                                .text_color(c.muted)
+                                .child(t!("settings.memory_for_game").to_string()),
                         ),
+                )
+                .child(
+                    v_flex()
+                        .items_end()
+                        .text_color(c.muted)
+                        .line_height(relative(1.6))
+                        .when_some(installed, |col, total| {
+                            col.child(
+                                h_flex()
+                                    .gap(px(4.))
+                                    .child(t!("settings.memory_left").to_string())
+                                    .child(strong(amount(total.saturating_sub(max)))),
+                            )
+                        }),
                 ),
-        );
-    v_flex()
-        .gap(px(14.))
-        .child(bar)
-        .child(scale(cap, tick, mono, cx))
-        .when(installed.is_some_and(|t| max > t / 2), |col| {
-            col.child(
-                h_flex()
-                    .gap(px(8.))
-                    .text_size(px(12.))
-                    .text_color(c.warn)
-                    .child(icon(IconName::Alert, c.warn).size(px(14.)))
-                    .child(t!("settings.memory_warn").to_string()),
-            )
-        })
+        )
+        .child(memory_bar(key, slider, max, window, cx))
         .into_any_element()
 }
 
@@ -725,76 +792,8 @@ impl SettingsView {
         .detach();
     }
 
-    /// The most memory as a big number over a bar dragged to change it, with the machine's total under it.
     fn memory_card(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let c = cx.theme().colors;
-        let (max, min) = (self.memory_max, prefs(cx).launch.memory.min);
-        let installed = riven_launch::java::total_memory_mb();
-        let strong = |text: String| {
-            div()
-                .text_color(c.text)
-                .font_weight(FontWeight::BOLD)
-                .child(text)
-        };
-        v_flex()
-            .gap(px(14.))
-            .px(px(20.))
-            .py(px(18.))
-            .rounded(px(12.))
-            .border_1()
-            .border_color(edge(cx))
-            .bg(super::card_bg(cx))
-            .child(
-                h_flex()
-                    .items_end()
-                    .gap(px(16.))
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .child(card_title(t!("settings.memory")))
-                            .child(
-                                div()
-                                    .mt(px(4.))
-                                    .text_size(px(30.))
-                                    .font_weight(FontWeight::BOLD)
-                                    .child(amount(max)),
-                            )
-                            .child(
-                                div()
-                                    .text_color(c.muted)
-                                    .child(t!("settings.memory_for_game").to_string()),
-                            ),
-                    )
-                    .child(
-                        v_flex()
-                            .items_end()
-                            .text_color(c.muted)
-                            .line_height(relative(1.6))
-                            .child(
-                                h_flex()
-                                    .gap(px(4.))
-                                    .child(t!("settings.memory_min").to_string())
-                                    .child(strong(amount(min))),
-                            )
-                            .when_some(installed, |col, total| {
-                                col.child(
-                                    h_flex()
-                                        .gap(px(4.))
-                                        .child(t!("settings.memory_left").to_string())
-                                        .child(strong(amount(total.saturating_sub(max)))),
-                                )
-                            }),
-                    ),
-            )
-            .child(memory_bar(
-                "settings-memory",
-                &self.memory,
-                max,
-                min,
-                window,
-                cx,
-            ))
-            .into_any_element()
+        memory_card("settings-memory", &self.memory, self.memory_max, window, cx)
     }
 
     fn java_card(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -908,7 +907,6 @@ impl SettingsView {
     fn launch_card(&self, cx: &mut Context<Self>) -> AnyElement {
         let c = cx.theme().colors;
         let mono = cx.theme().mono.clone();
-        let launch = prefs(cx).launch.clone();
         let step = |n: u32, current: bool, last: bool, body: AnyElement| {
             h_flex()
                 .items_stretch()
@@ -966,7 +964,8 @@ impl SettingsView {
             wrapper,
             format!(
                 "java -Xms{}M -Xmx{}M … net.minecraft.client.main.Main",
-                launch.memory.min, self.memory_max
+                riven_launch::game::min_memory_mb(self.memory_max),
+                self.memory_max
             ),
         ]
         .into_iter()

@@ -40,7 +40,6 @@ impl AddOffline {
         }
     }
 
-    /// Signed in to BX ID, the nick is claimed first: one another BX ID holds cannot be added.
     fn submit(&mut self, cx: &mut Context<Self>) {
         if self.busy {
             return;
@@ -51,47 +50,72 @@ impl AddOffline {
             cx.notify();
             return;
         };
-        let play = crate::gui::play::PlayState::global(cx).read(cx);
-        if play.me().is_none() || play.owns(&account.name) {
-            return self.add(account, cx);
-        }
         self.busy = true;
         self.error = None;
         cx.notify();
-        let nick = account.name.clone();
-        let claimed = runtime::spawn(async move { riven_play::skins::claim(&nick).await });
-        cx.spawn(async move |this, cx| {
-            let Ok(claimed) = claimed.await else {
-                return;
-            };
+        let this = cx.entity().downgrade();
+        add(account, cx, move |error, cx| {
             let _ = this.update(cx, |this, cx| {
                 this.busy = false;
-                match claimed {
-                    Err(e @ riven_play::PlayError::Taken(_)) => {
-                        this.error = Some(problem::play_error(&e).into());
+                match error {
+                    Some(error) => {
+                        this.error = Some(error);
                         cx.notify();
                     }
-                    Ok(_) => this.add(account, cx),
-                    // The limit, or BX Team out of reach: the account plays, only without a skin.
-                    Err(e) => {
-                        moonglass::toast::show(
-                            moonglass::toast::ToastKind::Error,
-                            problem::play_error(&e),
-                            cx,
-                        );
-                        this.add(account, cx);
-                    }
+                    None => leave(this.back.as_ref(), cx),
                 }
             });
-        })
-        .detach();
+        });
     }
+}
 
-    fn add(&mut self, account: riven_format::Account, cx: &mut Context<Self>) {
+/// Adds an offline account and calls `done` with the error to show, or none once it is added.
+/// Signed in to BX ID, the nick is claimed first: one another BX ID holds cannot be added.
+pub(crate) fn add(
+    account: riven_format::Account,
+    cx: &mut App,
+    done: impl FnOnce(Option<SharedString>, &mut App) + 'static,
+) {
+    fn keep(account: riven_format::Account, cx: &mut App) {
         AppState::global(cx).update(cx, |s, cx| s.add_account(account, cx));
         crate::gui::play::PlayState::global(cx).update(cx, |s, cx| s.sync_nicks(cx));
-        leave(self.back.as_ref(), cx);
     }
+    let play = crate::gui::play::PlayState::global(cx).read(cx);
+    if play.me().is_none() || play.owns(&account.name) {
+        // Deferred, so `done` never runs inside the caller's own update.
+        cx.defer(move |cx| {
+            keep(account, cx);
+            done(None, cx);
+        });
+        return;
+    }
+    let nick = account.name.clone();
+    let claimed = runtime::spawn(async move { riven_play::skins::claim(&nick).await });
+    cx.spawn(async move |cx| {
+        let Ok(claimed) = claimed.await else {
+            return;
+        };
+        cx.update(|cx| match claimed {
+            Err(e @ riven_play::PlayError::Taken(_)) => {
+                done(Some(problem::play_error(&e).into()), cx)
+            }
+            Ok(_) => {
+                keep(account, cx);
+                done(None, cx);
+            }
+            // The limit, or BX Team out of reach: the account plays, only without a skin.
+            Err(e) => {
+                moonglass::toast::show(
+                    moonglass::toast::ToastKind::Error,
+                    problem::play_error(&e),
+                    cx,
+                );
+                keep(account, cx);
+                done(None, cx);
+            }
+        });
+    })
+    .detach();
 }
 
 impl Render for AddOffline {

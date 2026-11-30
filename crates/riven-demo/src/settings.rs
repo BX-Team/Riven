@@ -12,7 +12,7 @@ use std::time::Duration;
 use gpui::{Animation, AnimationExt as _, canvas};
 use gpui_base::input::{InputState, TextareaState};
 use gpui_base::slider::SliderState;
-use gpui_base::{Slider, SliderIndicator, SliderTrack};
+use gpui_base::{Slider, SliderIndicator, SliderTrack, ValueMapping};
 use moonglass::theme::{self, ActiveTheme as _, ThemeMode};
 use moonglass::toast::ToastKind;
 use moonglass::{
@@ -209,7 +209,15 @@ const JAVA_GAP: f32 = 2.;
 
 /// The made-up machine's memory, in MB.
 const RAM: u32 = 16 * 1024;
-const MEMORY_MIN: u32 = 2048;
+/// The low end of the memory bar.
+const FLOOR: u32 = 1024;
+
+/// Where `mb` sits on the memory bar: on a log scale from [`FLOOR`] to [`RAM`], as the slider maps it.
+fn position(mb: f32) -> f32 {
+    (mb.max(FLOOR as f32) / FLOOR as f32)
+        .log(RAM as f32 / FLOOR as f32)
+        .clamp(0., 1.)
+}
 
 /// Window sizes offered before typing one.
 const WINDOW_SIZES: [(u32, u32); 4] = [(854, 480), (1280, 720), (1600, 900), (1920, 1080)];
@@ -304,9 +312,10 @@ impl Prefs {
             search: field("", "Search settings", window, cx),
             memory: cx.new(|_| {
                 SliderState::new()
-                    .min(0.)
+                    .min(FLOOR as f32)
                     .max(RAM as f32)
                     .step(512.)
+                    .mapping(ValueMapping::Logarithmic)
                     .default_value(6144.)
             }),
             window_size: "1".into(),
@@ -337,7 +346,7 @@ impl Prefs {
     }
 
     fn memory_max(&self, cx: &App) -> u32 {
-        (self.memory.read(cx).value().end().round() as u32).max(512)
+        (self.memory.read(cx).value().end().round() as u32).max(FLOOR)
     }
 }
 
@@ -1378,7 +1387,7 @@ impl Demo {
     fn memory_card(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let c = cx.theme().colors;
         let max = self.prefs.memory_max(cx);
-        let share = |mb: f32| relative(mb / RAM as f32);
+        let share = |mb: f32| relative(position(mb));
         // The value moves in steps; the fill glides between them.
         let shown = motion::glide("settings-memory-fill", max as f32, window, cx);
         let strong = |text: String| {
@@ -1416,16 +1425,6 @@ impl Demo {
                                     .bg(c.accent.opacity(0.22))
                                     .border_r_2()
                                     .border_color(c.accent),
-                            )
-                            .child(
-                                div()
-                                    .absolute()
-                                    .left_0()
-                                    .top_0()
-                                    .bottom_0()
-                                    .w(share(MEMORY_MIN.min(max) as f32))
-                                    .rounded_l(px(7.))
-                                    .bg(c.accent.opacity(0.4)),
                             ),
                     ),
             );
@@ -1455,12 +1454,6 @@ impl Demo {
                             .items_end()
                             .text_color(c.muted)
                             .line_height(relative(1.6))
-                            .child(
-                                h_flex()
-                                    .gap(px(4.))
-                                    .child("Minimum")
-                                    .child(strong(amount(MEMORY_MIN))),
-                            )
                             .child(
                                 h_flex()
                                     .gap(px(4.))
@@ -1840,7 +1833,8 @@ impl Demo {
         let command = [
             wrapper,
             format!(
-                "java -Xms{MEMORY_MIN}M -Xmx{}M … net.minecraft.client.main.Main",
+                "java -Xms{}M -Xmx{}M … net.minecraft.client.main.Main",
+                self.prefs.memory_max(cx).min(1024),
                 self.prefs.memory_max(cx)
             ),
         ]
@@ -2496,7 +2490,7 @@ impl Demo {
     }
 }
 
-/// The labels under the memory bar, each at its own spot: 0, quarters, and the total.
+/// The labels under the memory bar, each at its own spot: the floor, doubling gigabytes, and the total.
 fn scale(cx: &App) -> impl IntoElement {
     let c = cx.theme().colors;
     let at = |mb: u32| {
@@ -2504,7 +2498,7 @@ fn scale(cx: &App) -> impl IntoElement {
         div()
             .absolute()
             .top_0()
-            .left(relative(mb as f32 / RAM as f32))
+            .left(relative(position(mb as f32)))
             .w(px(0.))
             .flex()
             .justify_center()
@@ -2516,8 +2510,14 @@ fn scale(cx: &App) -> impl IntoElement {
         .font_family(cx.theme().mono.clone())
         .text_size(px(11.))
         .text_color(c.muted)
-        .child(div().absolute().left_0().top_0().child("0"))
-        .children((1..=3).map(|i| at(RAM / 4 * i)))
+        .child(div().absolute().left_0().top_0().child(amount(FLOOR)))
+        .children(
+            (0..)
+                .map(|i| 1024 << i)
+                .take_while(|mb| position(*mb as f32) < 0.8)
+                .filter(|mb| position(*mb as f32) > 0.12)
+                .map(at),
+        )
         .child(
             div()
                 .absolute()

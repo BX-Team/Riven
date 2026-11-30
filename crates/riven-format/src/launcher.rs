@@ -254,10 +254,7 @@ impl Default for LaunchSettings {
     fn default() -> Self {
         Self {
             java: JavaChoice::Auto,
-            memory: MemoryMb {
-                min: 1024,
-                max: 4096,
-            },
+            memory: MemoryMb { max: 4096 },
             jvm_args: vec![],
             window: GameWindow {
                 width: 1280,
@@ -278,9 +275,9 @@ pub enum JavaChoice {
     Path { path: String },
 }
 
+/// The most memory the game gets; the least is the launcher's choice, and a `min` older settings saved is ignored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MemoryMb {
-    pub min: u32,
     pub max: u32,
 }
 

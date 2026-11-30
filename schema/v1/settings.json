@@ -33,7 +33,6 @@
           "type": "auto"
         },
         "memory": {
-          "min": 1024,
           "max": 4096
         },
         "jvm_args": [],
@@ -206,13 +205,9 @@
       ]
     },
     "MemoryMb": {
+      "description": "The most memory the game gets; the least is the launcher's choice, and a `min` older settings saved is ignored.",
       "type": "object",
       "properties": {
-        "min": {
-          "type": "integer",
-          "format": "uint32",
-          "minimum": 0
-        },
         "max": {
           "type": "integer",
           "format": "uint32",
@@ -220,7 +215,6 @@
         }
       },
       "required": [
-        "min",
         "max"
       ]
     },
