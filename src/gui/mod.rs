@@ -37,6 +37,7 @@ pub fn run(arg: Option<String>) -> ExitCode {
     });
     app.run(move |cx| {
         moonglass::init(cx);
+        instance::logs::init(cx);
         shell::app::init(cx);
         let state = AppState::init(cx);
         play::PlayState::init(cx);

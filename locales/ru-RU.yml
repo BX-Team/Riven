@@ -790,6 +790,12 @@ logs:
   copy: Копировать
   empty_title: Логов пока нет
   empty_hint: Запустите игру, и её вывод появится здесь
+  find: "Поиск (%{key})"
+  find_placeholder: Искать в логе
+  find_none: Не найдено
+  find_prev: Предыдущее совпадение (Shift+Enter)
+  find_next: Следующее совпадение (Enter)
+  find_close: Закрыть (Esc)
 confirm:
   clear_instance_logs_title: Очистить логи?
   clear_instance_logs_body: Логи и отчёты о сбоях прошлых запусков удалятся. Лог последнего запуска останется.

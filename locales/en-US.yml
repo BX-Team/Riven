@@ -790,6 +790,12 @@ logs:
   copy: Copy
   empty_title: No log yet
   empty_hint: Start the game and its output appears here
+  find: "Search (%{key})"
+  find_placeholder: Search the log
+  find_none: No matches
+  find_prev: Previous match (Shift+Enter)
+  find_next: Next match (Enter)
+  find_close: Close (Esc)
 confirm:
   clear_instance_logs_title: Clear the logs?
   clear_instance_logs_body: Logs and crash reports of earlier launches are removed. The last launch's log stays.

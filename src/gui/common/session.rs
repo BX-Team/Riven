@@ -47,6 +47,8 @@ impl PackUpdate {
 pub struct Session {
     pub phase: Phase,
     pub log: VecDeque<(bool, SharedString)>,
+    /// How many lines left the front of `log` to keep it at [`LOG_LINES`].
+    pub dropped: usize,
     /// Why the pack could not be checked, shown under the status.
     pub notice: Option<SharedString>,
     /// Why the game most likely crashed, once it exited.
@@ -68,6 +70,7 @@ impl Session {
                 total: 0,
             },
             log: VecDeque::new(),
+            dropped: 0,
             notice: None,
             crash: None,
             abort: None,
@@ -119,6 +122,7 @@ impl Session {
             Progress::Line { stderr, text } => {
                 if self.log.len() == LOG_LINES {
                     self.log.pop_front();
+                    self.dropped += 1;
                 }
                 self.log.push_back((stderr, text.into()));
             }
@@ -286,13 +290,11 @@ impl AppState {
     }
 
     fn cancelled(&mut self, id: &str, cx: &mut Context<Self>) {
-        let fresh = self.sessions.get(id).is_some_and(|s| s.fresh);
-        let mut launching = false;
-        if let Some(session) = self.sessions.get_mut(id) {
+        let (fresh, launching) = self.sessions.get_mut(id).map_or((false, false), |session| {
             session.abort = None;
             session.phase = Phase::Finished { code: None };
-            launching = session.launching;
-        }
+            (session.fresh, session.launching)
+        });
         let name = self
             .instance(id)
             .map_or_else(|| id.to_owned(), |i| i.name.clone());

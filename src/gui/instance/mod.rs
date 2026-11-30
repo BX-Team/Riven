@@ -170,7 +170,7 @@ impl InstanceView {
         cx: &mut Context<Self>,
     ) -> Self {
         let game_dir = store.game_dir(&id);
-        let logs = logs::view(id.clone(), game_dir.clone(), cx);
+        let logs = logs::view(id.clone(), game_dir.clone(), window, cx);
         let configs = {
             let dir = game_dir.clone();
             cx.new(|cx| configs::ConfigsView::new(dir, window, cx))
@@ -245,6 +245,7 @@ impl InstanceView {
             Tab::Configs => self.configs.update(cx, |c, cx| c.ensure_loaded(cx)),
             Tab::Screenshots => self.screenshots.update(cx, |s, cx| s.reload(cx)),
             Tab::Worlds => self.worlds.update(cx, |w, cx| w.reload(cx)),
+            Tab::Logs => self.logs.update(cx, |l, cx| l.focus(window, cx)),
             _ => {}
         }
         if let Some(kind) = tab.content()
@@ -708,12 +709,7 @@ impl InstanceView {
                     .gap(px(6.))
                     .items_baseline()
                     .text_size(px(17.))
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .truncate()
-                            .child(name.clone()),
-                    )
+                    .child(div().font_weight(FontWeight::BOLD).truncate().child(name))
                     .children(
                         self.version
                             .clone()
