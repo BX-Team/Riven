@@ -1,6 +1,6 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use riven_format::{Loader, LoaderKind};
@@ -428,6 +428,7 @@ impl InstanceSettings {
             .gap(px(10.))
             .children(tiles.into_iter().map(|(k, v, sub)| {
                 crate::gui::settings::card(12., vec![], cx)
+                    .min_w_0()
                     .px(px(14.))
                     .py(px(12.))
                     .child(div().text_size(px(12.)).text_color(c.muted).child(k))
@@ -436,7 +437,6 @@ impl InstanceSettings {
                             .mt(px(4.))
                             .text_size(px(18.))
                             .font_weight(FontWeight::BOLD)
-                            .truncate()
                             .child(v),
                     )
                     .child(
@@ -445,7 +445,6 @@ impl InstanceSettings {
                             .min_h(px(16.))
                             .text_size(px(12.))
                             .text_color(c.muted)
-                            .truncate()
                             .child(sub),
                     )
             }))
@@ -564,7 +563,7 @@ impl InstanceSettings {
                         t!("instance_settings.duplicate_hint").into(),
                         None,
                     )
-                    .on_click(move |_, _, cx| {
+                    .on_click(move |_, _, cx: &mut App| {
                         AppState::global(cx).update(cx, |s, cx| {
                             s.close_modal(cx);
                             s.duplicate_instance(&id, cx)

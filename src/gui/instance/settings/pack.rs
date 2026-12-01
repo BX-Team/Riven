@@ -498,6 +498,7 @@ impl InstanceSettings {
                 .child(
                     div()
                         .flex_1()
+                        .min_w_0()
                         .child(t!("instance_settings.unlocked_note").to_string()),
                 )
         });

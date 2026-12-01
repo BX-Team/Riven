@@ -16,7 +16,7 @@ use moonglass::{
 };
 
 /// Width of every filter control when there is room, so a pick never moves its neighbours.
-pub const FILTER_WIDTH: f32 = 160.;
+pub const FILTER_WIDTH: f32 = 184.;
 /// The narrowest a filter control gets in a small window.
 pub const FILTER_MIN: f32 = 112.;
 

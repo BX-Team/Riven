@@ -700,12 +700,13 @@ impl InstanceView {
             .gap(px(12.))
             .px(px(18.))
             .py(px(14.))
+            .flex_wrap()
             .border_b_1()
             .border_color(c.border)
             .child(
                 h_flex()
                     .flex_1()
-                    .min_w_0()
+                    .min_w(px(160.))
                     .gap(px(6.))
                     .items_baseline()
                     .text_size(px(17.))
@@ -716,22 +717,29 @@ impl InstanceView {
                             .map(|v| div().flex_none().text_color(c.muted).child(v)),
                     ),
             )
-            .child(Tabs::new(
-                "instance-tabs",
-                TABS.iter().map(|t| t.label()).collect(),
-                selected,
-                move |ix, window, cx| {
-                    let _ = view.update(cx, |this, cx| this.select(TABS[ix], window, cx));
-                },
-            ))
-            .child({
-                let id = self.id.clone();
-                Button::new("instance-settings")
-                    .ghost()
-                    .icon(IconName::Settings)
-                    .tooltip(t!("instance.tabs.settings"))
-                    .on_click(move |_, window, cx| settings::open(id.clone(), false, window, cx))
-            })
+            .child(
+                h_flex()
+                    .ml_auto()
+                    .gap(px(12.))
+                    .child(Tabs::new(
+                        "instance-tabs",
+                        TABS.iter().map(|t| t.label()).collect(),
+                        selected,
+                        move |ix, window, cx| {
+                            let _ = view.update(cx, |this, cx| this.select(TABS[ix], window, cx));
+                        },
+                    ))
+                    .child({
+                        let id = self.id.clone();
+                        Button::new("instance-settings")
+                            .ghost()
+                            .icon(IconName::Settings)
+                            .tooltip(t!("instance.tabs.settings"))
+                            .on_click(move |_, window, cx| {
+                                settings::open(id.clone(), false, window, cx)
+                            })
+                    }),
+            )
     }
 
     /// What the toolbar offers: adding and updating own mods, or why it cannot.
@@ -740,10 +748,18 @@ impl InstanceView {
         if !self.editable(cx) {
             return vec![
                 h_flex()
+                    .id("mods-locked")
+                    .min_w_0()
                     .gap(px(6.))
                     .text_color(c.muted)
-                    .child(icon(IconName::Lock, c.muted).size(px(14.)))
-                    .child(t!("mods.locked").to_string())
+                    .child(icon(IconName::Lock, c.muted).size(px(14.)).flex_none())
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(t!("mods.locked").to_string()),
+                    )
+                    .tooltip(moonglass::tooltip(t!("mods.locked").into()))
                     .into_any_element(),
             ];
         }
@@ -829,7 +845,8 @@ impl InstanceView {
                         TextField::new(&self.search)
                             .leading(IconName::Search)
                             .clearable()
-                            .w(px(280.)),
+                            .w(px(280.))
+                            .min_w(px(180.)),
                     )
                     .when(busy, |row| {
                         row.child(h_flex().flex_none().gap(px(8.)).text_color(c.muted).child(
