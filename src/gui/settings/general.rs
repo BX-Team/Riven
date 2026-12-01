@@ -233,7 +233,7 @@ pub(super) fn updates(cx: &App) -> AnyElement {
                         .child({
                             let refresh = icon(IconName::Refresh, tile.1).size(px(18.));
                             if checking {
-                                moonglass::motion::spinner("update-check", refresh, cx)
+                                moonglass::motion::spinner(refresh, cx)
                             } else {
                                 refresh.into_any_element()
                             }
