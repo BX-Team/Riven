@@ -197,8 +197,8 @@ async fn execute(
         } else {
             text
         };
-        let tail: Vec<&str> = text.lines().rev().take(8).collect();
-        let tail: Vec<&str> = tail.into_iter().rev().collect();
+        let lines: Vec<&str> = text.lines().collect();
+        let tail = &lines[lines.len().saturating_sub(8)..];
         return Err(Error::Processor(format!(
             "{} exited with {}: {}",
             step.jar,

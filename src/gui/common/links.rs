@@ -176,9 +176,8 @@ pub fn register() {
     if cfg!(debug_assertions) {
         return;
     }
-    let exe = match Install::detect() {
-        Install::AppImage(path) | Install::Portable(path) => path,
-        _ => return,
+    let (Install::AppImage(exe) | Install::Portable(exe)) = Install::detect() else {
+        return;
     };
     let Some(data) = dirs::data_dir() else {
         return;
