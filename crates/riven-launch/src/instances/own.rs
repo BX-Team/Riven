@@ -412,9 +412,6 @@ impl Workbench {
         kind: Option<Kind>,
     ) -> Result<Plan, LaunchError> {
         let mut entry = riven_resolve::direct_entry(&self.project, source, name, file, url)?;
-        if entry.kind == Kind::DataPack {
-            return Err(LaunchError::DataPack(name.to_owned()));
-        }
         if let Some(kind) = kind
             && entry.kind != kind
         {

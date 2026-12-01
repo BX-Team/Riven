@@ -335,7 +335,6 @@ enum SearchKind {
     Mod,
     Resourcepack,
     Shader,
-    Datapack,
 }
 
 impl From<SearchKind> for riven_format::Kind {
@@ -344,7 +343,6 @@ impl From<SearchKind> for riven_format::Kind {
             SearchKind::Mod => Self::Mod,
             SearchKind::Resourcepack => Self::ResourcePack,
             SearchKind::Shader => Self::ShaderPack,
-            SearchKind::Datapack => Self::DataPack,
         }
     }
 }

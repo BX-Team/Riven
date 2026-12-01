@@ -193,14 +193,12 @@ pub fn project_type(kind: Option<Kind>) -> &'static str {
         Some(Kind::Mod | Kind::File) => "mod",
         Some(Kind::ResourcePack) => "resourcepack",
         Some(Kind::ShaderPack) => "shader",
-        Some(Kind::DataPack) => "datapack",
     }
 }
 
 /// Modrinth loader names for `kind` on `loader`; `None` means "don't filter by loader".
 fn loader_names(kind: Option<Kind>, loader: Option<LoaderKind>) -> Option<Vec<&'static str>> {
     match (kind, loader) {
-        (Some(Kind::DataPack), _) => Some(vec!["datapack"]),
         (Some(Kind::Mod) | None, Some(loader)) => Some(match loader {
             // Quilt loads Fabric mods.
             LoaderKind::Quilt if kind.is_some() => vec!["quilt", "fabric"],
@@ -506,7 +504,6 @@ impl From<ApiProject> for ProjectInfo {
                 "mod" => Some(Kind::Mod),
                 "resourcepack" => Some(Kind::ResourcePack),
                 "shader" => Some(Kind::ShaderPack),
-                "datapack" => Some(Kind::DataPack),
                 _ => None,
             },
             client: support(&project.client_side),

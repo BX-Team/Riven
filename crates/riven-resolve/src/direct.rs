@@ -31,27 +31,29 @@ pub trait Downloader: Sync {
 }
 
 /// The content kind of a file, from its extension and, for zips, its layout.
-pub fn detect_kind(filename: &str, bytes: &[u8]) -> Option<Kind> {
+pub fn detect_kind(filename: &str, bytes: &[u8]) -> Result<Kind, ResolveError> {
+    let unknown = || ResolveError::UnknownFileType(filename.to_owned());
     let lower = filename.to_ascii_lowercase();
     if lower.ends_with(".jar") {
-        return Some(Kind::Mod);
+        return Ok(Kind::Mod);
     }
     if !lower.ends_with(".zip") {
-        return None;
+        return Err(unknown());
     }
-    let zip = zip::ZipArchive::new(Cursor::new(bytes)).ok()?;
-    let names: Vec<_> = zip.file_names().collect::<Result<_, _>>().ok()?;
+    let zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| unknown())?;
+    let names: Vec<_> = zip
+        .file_names()
+        .collect::<Result<_, _>>()
+        .map_err(|_| unknown())?;
     let has_dir = |dir: &str| names.iter().any(|n| n.starts_with(dir));
     if has_dir("shaders/") {
-        Some(Kind::ShaderPack)
-    } else if names.iter().any(|n| n == "pack.mcmeta") {
-        if has_dir("data/") && !has_dir("assets/") {
-            Some(Kind::DataPack)
-        } else {
-            Some(Kind::ResourcePack)
-        }
+        Ok(Kind::ShaderPack)
+    } else if !names.iter().any(|n| n == "pack.mcmeta") {
+        Err(unknown())
+    } else if has_dir("data/") && !has_dir("assets/") {
+        Err(ResolveError::DataPack(filename.to_owned()))
     } else {
-        None
+        Ok(Kind::ResourcePack)
     }
 }
 
@@ -77,8 +79,7 @@ pub fn direct_entry(
     file: &Downloaded,
     url: Option<String>,
 ) -> Result<Entry, ResolveError> {
-    let kind = detect_kind(filename, &file.bytes)
-        .ok_or_else(|| ResolveError::UnknownFileType(filename.to_owned()))?;
+    let kind = detect_kind(filename, &file.bytes)?;
     let stem = filename.rsplit_once('.').map_or(filename, |(stem, _)| stem);
     let meta = match kind {
         Kind::Mod => JarMeta::read(&file.bytes).ok(),
@@ -471,12 +472,18 @@ mod tests {
         let rp = jar(&[("pack.mcmeta", b"{}"), ("assets/x/a.png", b"")]);
         let dp = jar(&[("pack.mcmeta", b"{}"), ("data/x/a.json", b"")]);
         let sp = jar(&[("shaders/composite.fsh", b"")]);
-        assert_eq!(detect_kind("a.zip", &rp), Some(Kind::ResourcePack));
-        assert_eq!(detect_kind("a.zip", &dp), Some(Kind::DataPack));
-        assert_eq!(detect_kind("a.zip", &sp), Some(Kind::ShaderPack));
-        assert_eq!(detect_kind("a.jar", b"not a zip"), Some(Kind::Mod));
-        assert_eq!(detect_kind("notes.zip", &jar(&[("x.txt", b"")])), None);
-        assert_eq!(detect_kind("a.exe", b""), None);
+        assert_eq!(detect_kind("a.zip", &rp).unwrap(), Kind::ResourcePack);
+        assert!(matches!(
+            detect_kind("a.zip", &dp),
+            Err(ResolveError::DataPack(_))
+        ));
+        assert_eq!(detect_kind("a.zip", &sp).unwrap(), Kind::ShaderPack);
+        assert_eq!(detect_kind("a.jar", b"not a zip").unwrap(), Kind::Mod);
+        assert!(matches!(
+            detect_kind("notes.zip", &jar(&[("x.txt", b"")])),
+            Err(ResolveError::UnknownFileType(_))
+        ));
+        assert!(detect_kind("a.exe", b"").is_err());
     }
 
     struct Fake;

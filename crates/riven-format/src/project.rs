@@ -80,7 +80,6 @@ pub enum Kind {
     Mod,
     ResourcePack,
     ShaderPack,
-    DataPack,
     File,
 }
 
