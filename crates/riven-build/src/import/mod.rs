@@ -148,7 +148,6 @@ fn kind_of(path: &PackPath) -> Kind {
         Some("mods") => Kind::Mod,
         Some("resourcepacks") => Kind::ResourcePack,
         Some("shaderpacks") => Kind::ShaderPack,
-        Some("datapacks") => Kind::DataPack,
         _ => Kind::File,
     }
 }

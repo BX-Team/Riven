@@ -26,8 +26,8 @@ pub enum ResolveError {
     Source(#[from] riven_sources::Error),
     #[error("`{project}` is already in the pack as `{id}`")]
     AlreadyPresent { project: String, id: String },
-    #[error("`{0}` is a modpack, not content")]
-    Modpack(String),
+    #[error("`{0}` is not a mod, resource pack or shader")]
+    NotContent(String),
     #[error("`{project}` has no version for Minecraft {minecraft} on {loader}")]
     NoCompatibleVersion {
         project: String,
@@ -55,8 +55,12 @@ pub enum ResolveError {
         name: String,
         source: riven_format::PathError,
     },
-    #[error("cannot tell what `{0}` is: expected a mod jar or a resource, shader or data pack zip")]
+    #[error("cannot tell what `{0}` is: expected a mod jar or a resource or shader pack zip")]
     UnknownFileType(String),
+    #[error(
+        "`{0}` is a data pack: the game reads data packs only from a world's datapacks folder; add its mod version, or put the zip where a data pack loader mod looks with `riven add local`"
+    )]
+    DataPack(String),
     #[error("cannot download {url}: {message}")]
     Download { url: String, message: String },
     #[error("no release of `{repo}` has an asset for Minecraft {minecraft} on {loader}")]
@@ -127,7 +131,6 @@ pub(crate) fn kind_dir(kind: Kind) -> &'static str {
         Kind::Mod => "mods",
         Kind::ResourcePack => "resourcepacks",
         Kind::ShaderPack => "shaderpacks",
-        Kind::DataPack => "datapacks",
         Kind::File => "files",
     }
 }
@@ -354,7 +357,7 @@ impl<'a, S: Source, J: JarFetcher> Planner<'a, S, J> {
         }
         let kind = info
             .kind
-            .ok_or_else(|| ResolveError::Modpack(info.slug.clone()))?;
+            .ok_or_else(|| ResolveError::NotContent(info.slug.clone()))?;
         let versions = self.compatible_versions(&info, kind).await?;
         let version = match &options.version {
             Some(wanted) => versions

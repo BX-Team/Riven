@@ -16,7 +16,9 @@ pub fn content_error(e: &LaunchError) -> String {
         LaunchError::Resolve(ResolveError::UnknownFileType(name)) => {
             t!("add_content.unknown_file", name = name).into()
         }
-        LaunchError::DataPack(name) => t!("add_content.datapack", name = name).into(),
+        LaunchError::Resolve(ResolveError::DataPack(name)) => {
+            t!("add_content.datapack", name = name).into()
+        }
         LaunchError::WrongKind { name, kind } => {
             let kind = match kind {
                 Kind::ResourcePack => t!("add_content.word_resourcepack"),

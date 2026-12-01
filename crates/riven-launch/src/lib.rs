@@ -68,8 +68,6 @@ pub enum LaunchError {
         name: String,
         kind: riven_format::Kind,
     },
-    #[error("`{0}` is a data pack; instances take only mods, resource packs and shaders")]
-    DataPack(String),
     #[error("cannot upload: {0}")]
     Upload(String),
     #[error("cannot read another launcher's instances: {0}")]
@@ -93,7 +91,6 @@ fn kind_name(kind: riven_format::Kind) -> &'static str {
         riven_format::Kind::Mod => "mod jar",
         riven_format::Kind::ResourcePack => "resource pack",
         riven_format::Kind::ShaderPack => "shader pack",
-        riven_format::Kind::DataPack => "data pack",
         riven_format::Kind::File => "file",
     }
 }
