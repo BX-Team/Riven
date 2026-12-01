@@ -156,12 +156,13 @@ impl Demo {
             .gap(px(12.))
             .px(px(18.))
             .py(px(14.))
+            .flex_wrap()
             .border_b_1()
             .border_color(c.border)
             .child(
                 h_flex()
                     .flex_1()
-                    .min_w_0()
+                    .min_w(px(160.))
                     .gap(px(6.))
                     .items_baseline()
                     .text_size(px(17.))
@@ -177,25 +178,30 @@ impl Demo {
                             .map(|v| div().flex_none().text_color(c.muted).child(v)),
                     ),
             )
-            .child(Tabs::new(
-                "instance-tabs",
-                TABS.iter().map(|t| SharedString::from(*t)).collect(),
-                self.tab,
-                move |tab, window, cx| {
-                    let _ = view.update(cx, |this, cx| {
-                        this.tab = tab;
-                        this.search
-                            .update(cx, |input, cx| input.set_value("", window, cx));
-                        cx.notify();
-                    });
-                },
-            ))
             .child(
-                Button::new("instance-settings")
-                    .ghost()
-                    .icon(IconName::Settings)
-                    .tooltip("Instance settings")
-                    .on_click(|_, _, cx| unavailable("Instance settings", cx)),
+                h_flex()
+                    .ml_auto()
+                    .gap(px(12.))
+                    .child(Tabs::new(
+                        "instance-tabs",
+                        TABS.iter().map(|t| SharedString::from(*t)).collect(),
+                        self.tab,
+                        move |tab, window, cx| {
+                            let _ = view.update(cx, |this, cx| {
+                                this.tab = tab;
+                                this.search
+                                    .update(cx, |input, cx| input.set_value("", window, cx));
+                                cx.notify();
+                            });
+                        },
+                    ))
+                    .child(
+                        Button::new("instance-settings")
+                            .ghost()
+                            .icon(IconName::Settings)
+                            .tooltip("Instance settings")
+                            .on_click(|_, _, cx| unavailable("Instance settings", cx)),
+                    ),
             );
         let content = match (self.tab, Kind::of_tab(self.tab)) {
             (_, Some(kind)) => self

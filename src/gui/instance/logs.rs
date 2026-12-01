@@ -701,6 +701,7 @@ impl Render for LogsView {
         };
         let toolbar = h_flex()
             .flex_none()
+            .flex_wrap()
             .gap(px(10.))
             .px(px(18.))
             .py(px(10.))
@@ -709,82 +710,90 @@ impl Render for LogsView {
             .child(
                 h_flex()
                     .flex_1()
+                    .min_w(px(200.))
                     .gap(px(8.))
                     .text_color(c.muted)
-                    .child(icon(IconName::Terminal, c.muted))
-                    .child(source.to_string())
+                    .child(icon(IconName::Terminal, c.muted).flex_none())
+                    .child(div().min_w_0().truncate().child(source.to_string()))
                     .child(
                         div()
+                            .min_w_0()
+                            .truncate()
                             .font_family(mono)
                             .text_size(px(11.))
                             .child(t!("logs.lines", n = len).to_string()),
                     ),
             )
             .child(
-                Button::new("find-log")
-                    .ghost()
-                    .icon(IconName::Search)
-                    .tooltip(t!("logs.find", key = FIND_HINT))
-                    .disabled(len == 0)
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        if this.find.open {
-                            this.close_find(window, cx)
-                        } else {
-                            this.open_find(window, cx)
-                        }
-                    })),
-            )
-            .when(!live, |row| {
-                row.child(
-                    Button::new("reload-log")
-                        .ghost()
-                        .icon(IconName::Refresh)
-                        .tooltip(t!("logs.reload"))
-                        .on_click(cx.listener(|this, _, _, cx| this.read_file(true, cx))),
-                )
-            })
-            .when_some(self.pasted.clone(), |row, url| {
-                row.child(
-                    Button::new("open-paste")
-                        .ghost()
-                        .icon(IconName::ExternalLink)
-                        .tooltip(url.clone())
-                        .on_click(move |_, _, cx| cx.open_url(&url)),
-                )
-            })
-            .child(
-                Button::new("upload-log")
-                    .icon(IconName::Upload)
-                    .label(if self.uploading {
-                        t!("logs.uploading")
-                    } else {
-                        t!("logs.upload")
+                h_flex()
+                    .ml_auto()
+                    .gap(px(10.))
+                    .child(
+                        Button::new("find-log")
+                            .ghost()
+                            .icon(IconName::Search)
+                            .tooltip(t!("logs.find", key = FIND_HINT))
+                            .disabled(len == 0)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                if this.find.open {
+                                    this.close_find(window, cx)
+                                } else {
+                                    this.open_find(window, cx)
+                                }
+                            })),
+                    )
+                    .when(!live, |row| {
+                        row.child(
+                            Button::new("reload-log")
+                                .ghost()
+                                .icon(IconName::Refresh)
+                                .tooltip(t!("logs.reload"))
+                                .on_click(cx.listener(|this, _, _, cx| this.read_file(true, cx))),
+                        )
                     })
-                    .tooltip(t!("logs.upload_hint"))
-                    .disabled(len == 0 || self.uploading)
-                    .on_click(cx.listener(|this, _, _, cx| this.upload(cx))),
-            )
-            .child(
-                moonglass::copy_button(
-                    "copy-log",
-                    {
-                        let view = cx.entity().downgrade();
-                        move |cx| {
-                            view.read_with(cx, |this, cx| this.lines(cx).join())
-                                .unwrap_or_default()
-                        }
-                    },
-                    cx,
-                )
-                .label(t!("logs.copy"))
-                .disabled(len == 0),
-            )
-            .child(
-                Button::new("open-logs")
-                    .ghost()
-                    .icon(IconName::Folder)
-                    .tooltip(t!("instance.open_folder"))
-                    .on_click(move |_, _, cx| cx.open_with_system(&dir)),
+                    .when_some(self.pasted.clone(), |row, url| {
+                        row.child(
+                            Button::new("open-paste")
+                                .ghost()
+                                .icon(IconName::ExternalLink)
+                                .tooltip(url.clone())
+                                .on_click(move |_, _, cx| cx.open_url(&url)),
+                        )
+                    })
+                    .child(
+                        Button::new("upload-log")
+                            .icon(IconName::Upload)
+                            .label(if self.uploading {
+                                t!("logs.uploading")
+                            } else {
+                                t!("logs.upload")
+                            })
+                            .tooltip(t!("logs.upload_hint"))
+                            .disabled(len == 0 || self.uploading)
+                            .on_click(cx.listener(|this, _, _, cx| this.upload(cx))),
+                    )
+                    .child(
+                        moonglass::copy_button(
+                            "copy-log",
+                            {
+                                let view = cx.entity().downgrade();
+                                move |cx| {
+                                    view.read_with(cx, |this, cx| this.lines(cx).join())
+                                        .unwrap_or_default()
+                                }
+                            },
+                            cx,
+                        )
+                        .label(t!("logs.copy"))
+                        .disabled(len == 0),
+                    )
+                    .child(
+                        Button::new("open-logs")
+                            .ghost()
+                            .icon(IconName::Folder)
+                            .tooltip(t!("instance.open_folder"))
+                            .on_click(move |_, _, cx| cx.open_with_system(&dir)),
+                    ),
             );
         let widest = {
             let lines = self.lines(cx);
