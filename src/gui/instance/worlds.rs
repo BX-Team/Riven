@@ -448,7 +448,6 @@ impl WorldsView {
                 .into_any_element(),
         };
         let menu_entries = entries.clone();
-        let backup_view = view.clone();
         let backups_button = {
             let (view, folder, name) = (cx.entity(), world.folder.clone(), world.name.clone());
             Button::new(("world-backups", ix))
@@ -477,7 +476,7 @@ impl WorldsView {
                 .disabled(self.busy.is_some())
                 .on_click(move |_, _, cx| {
                     let folder = folder.clone();
-                    let _ = backup_view.update(cx, |this, cx| this.backup(folder, cx));
+                    let _ = view.update(cx, |this, cx| this.backup(folder, cx));
                 })
         };
         let play = (self.opens_worlds != Some(false)).then(|| {
@@ -822,7 +821,7 @@ impl BackupsDialog {
             );
         let buttons: Vec<AnyElement> = match asking {
             Some(kind) => {
-                let (view, folder, target) = (self.view.clone(), self.folder.clone(), path.clone());
+                let (view, folder, target) = (self.view.clone(), self.folder.clone(), path);
                 vec![
                     Button::new(("backup-cancel", ix))
                         .ghost()
@@ -876,7 +875,7 @@ impl BackupsDialog {
                         .icon(IconName::Trash)
                         .tooltip(t!("mods.delete"))
                         .disabled(busy)
-                        .on_click(ask(path.clone(), Ask::Delete, cx))
+                        .on_click(ask(path, Ask::Delete, cx))
                         .into_any_element(),
                 ]
             }
