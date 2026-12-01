@@ -55,12 +55,12 @@ pub struct Mrpack {
     pub files: Vec<PackFile>,
 }
 
-fn side_of(env: Option<&Env>) -> Option<Side> {
+fn side_of(env: Option<&Env>) -> Side {
     let unsupported = |v: &Option<String>| v.as_deref() == Some("unsupported");
     match env {
-        Some(env) if unsupported(&env.client) => Some(Side::Server),
-        Some(env) if unsupported(&env.server) => Some(Side::Client),
-        _ => Some(Side::Both),
+        Some(env) if unsupported(&env.client) => Side::Server,
+        Some(env) if unsupported(&env.server) => Side::Client,
+        _ => Side::Both,
     }
 }
 
@@ -92,7 +92,7 @@ impl Mrpack {
                     sha1: file.hashes.sha1.clone(),
                 },
                 size: file.file_size,
-                side: side_of(file.env.as_ref()),
+                side: Some(side_of(file.env.as_ref())),
                 downloads: file.downloads.clone(),
                 archive_name: None,
                 optional: false,
