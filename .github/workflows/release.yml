@@ -108,9 +108,12 @@ jobs:
         with:
           name: bx-team
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          skipPush: true
 
       - name: Build and push the flake packages
-        run: nix build --print-build-logs .#riven .#riven-cli
+        run: |
+          nix build --print-build-logs .#riven .#riven-cli
+          cachix push bx-team ./result*
 
   publish:
     name: Publish the release
