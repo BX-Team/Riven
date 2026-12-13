@@ -16,7 +16,7 @@ use crate::gui::common::labels::{loader_display, loader_or_vanilla};
 use crate::gui::common::meta::game_meta;
 use crate::gui::common::pick;
 use crate::gui::common::runtime;
-use crate::gui::common::state::{AppState, Route};
+use crate::gui::common::state::{AppState, Route, in_main_window};
 use crate::gui::instance::mods;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::toast::{self, ToastKind};
@@ -324,8 +324,8 @@ impl NewInstance {
                 AppState::global(cx).update(cx, |s, cx| {
                     s.reload_instances(cx);
                     s.navigate(Route::Instance(id), cx);
-                    s.close_modal(cx);
-                })
+                });
+                in_main_window(cx, moonglass::dialog::close);
             },
             cx,
         );

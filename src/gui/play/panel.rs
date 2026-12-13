@@ -6,7 +6,7 @@ use gpui::{
 };
 use gpui_base::Popover;
 use gpui_base::input::{InputEvent, InputState};
-use moonglass::theme::ActiveTheme as _;
+use moonglass::theme::{ActiveTheme as _, Elevation};
 use moonglass::{
     Button, ButtonSize, IconName, TextField, UiText as _, W_SEMIBOLD, h_flex, icon, v_flex,
 };
@@ -27,7 +27,6 @@ use crate::gui::accounts::bxid::open_sign_in;
 use crate::gui::common::assets;
 use crate::gui::common::runtime;
 use crate::gui::common::state::AppState;
-use crate::gui::widgets::dialog;
 use crate::gui::widgets::problem;
 
 struct GlobalFriends(Entity<FriendsStack>);
@@ -193,7 +192,10 @@ impl FriendsPanel {
                                         this.close_add(cx)
                                     },
                                 ))
-                                .child(TextField::new(&self.username)),
+                                .child(
+                                    TextField::new(&self.username)
+                                        .invalid(matches!(self.note, Some((true, _)))),
+                                ),
                         )
                         .child(
                             Button::new("friends-add")
@@ -250,7 +252,7 @@ impl FriendsPanel {
             .border_1()
             .border_color(c.border)
             .bg(c.panel)
-            .shadow(dialog::popup_shadow(cx))
+            .shadow(cx.theme().shadow(Elevation::Popover))
             .children(
                 [Visibility::Online, Visibility::Busy, Visibility::Invisible].map(|v| {
                     row()
@@ -419,7 +421,7 @@ impl FriendsPanel {
                     .w_full()
                     .label(t!("bxid.sign_in"))
                     .disabled(checking)
-                    .on_click(|_, _, cx| open_sign_in(None, cx)),
+                    .on_click(|_, window, cx| open_sign_in(None, window, cx)),
             )
     }
 
@@ -652,7 +654,9 @@ impl FriendsPanel {
                 .size(ButtonSize::Xs)
                 .icon(IconName::Trash)
                 .tooltip(t!("friends.remove"))
-                .on_click(move |_, _, cx| confirm_remove(remove_id.clone(), name.clone(), cx)),
+                .on_click(move |_, window, cx| {
+                    confirm_remove(remove_id.clone(), name.clone(), window, cx)
+                }),
         );
         let sub = match friend.presence.activity.as_ref().filter(|_| playing) {
             Some(_) if st.in_world_of(friend) => div()
@@ -708,7 +712,7 @@ impl Render for FriendsPanel {
             .bg(c.panel)
             .text_color(c.text)
             .relative()
-            .shadow(dialog::popup_shadow(cx))
+            .shadow(cx.theme().shadow(Elevation::Popover))
             .child(self.header(cx))
             .map(|d| match &me {
                 None => d.child(self.signed_out(checking, cx)),
@@ -862,7 +866,7 @@ impl Render for FriendsStack {
                 let popover = cx.entity().downgrade();
                 panel.update(cx, |p, _| p.popover = Some(popover));
                 // A dialog opened from the panel paints under it, so the panel steps aside.
-                if AppState::global(cx).read(cx).modal.is_some() {
+                if moonglass::dialog::is_open(window, cx) {
                     cx.defer_in(window, |popover, window, cx| popover.dismiss(window, cx));
                 }
                 moonglass::motion::enter("friends-in", div().child(panel.clone()), 10., window, cx)
@@ -915,7 +919,7 @@ fn friend_action(friend: &Friend, st: &PlayState) -> Option<(Button, bool)> {
                 .size(ButtonSize::Xs)
                 .label(t!("friends.kick_short"))
                 .tooltip(t!("friends.kick"))
-                .on_click(move |_, _, cx| confirm_kick(id.clone(), name.clone(), cx)),
+                .on_click(move |_, window, cx| confirm_kick(id.clone(), name.clone(), window, cx)),
             false,
         ));
     }

@@ -4,7 +4,7 @@ use gpui::{
     SharedString, StatefulInteractiveElement as _, Styled as _, div, px, relative,
 };
 use gpui_base::Popover;
-use moonglass::theme::ActiveTheme as _;
+use moonglass::theme::{ActiveTheme as _, Elevation};
 use moonglass::toast::ToastKind;
 use moonglass::{Button, ButtonSize, IconName, UiText as _, W_SEMIBOLD, h_flex, icon, v_flex};
 
@@ -17,7 +17,6 @@ use super::{
     people::{person, row},
 };
 use crate::gui::common::assets;
-use crate::gui::widgets::dialog;
 use crate::gui::widgets::tiles;
 
 /// Who may walk into the world this player opened to LAN.
@@ -143,7 +142,7 @@ fn pill(
     let spins = glyph == IconName::Loader;
     let glyph = icon(glyph, color).size(px(14.));
     let glyph = if spins {
-        moonglass::motion::spinner("session-pill-spin", glyph, cx)
+        moonglass::motion::spinner(glyph, cx)
     } else {
         glyph.into_any_element()
     };
@@ -188,7 +187,7 @@ fn menu_frame(cx: &App) -> gpui::Div {
         .border_color(c.border)
         .bg(c.panel)
         .text_color(c.text)
-        .shadow(dialog::popup_shadow(cx))
+        .shadow(cx.theme().shadow(Elevation::Popover))
 }
 
 fn menu_caption(text: SharedString, cx: &App) -> gpui::Div {
@@ -318,7 +317,7 @@ fn access_menu(popover: Entity<gpui_base::PopoverState>, cx: &App) -> gpui::Div 
                                         .tooltip(t!("friends.kick"))
                                         .on_click(move |_, window, cx| {
                                             popover.update(cx, |p, cx| p.dismiss(window, cx));
-                                            confirm_kick(id.clone(), name.clone(), cx);
+                                            confirm_kick(id.clone(), name.clone(), window, cx);
                                         }),
                                 )
                         })),
@@ -381,7 +380,7 @@ fn guest_menu(
             IconName::Power,
             t!("friends.leave").into(),
             None,
-            Some(moonglass::theme::danger()),
+            Some(cx.theme().colors.danger),
             false,
             popover,
             |cx| PlayState::global(cx).update(cx, |s, cx| s.leave(cx)),
@@ -425,7 +424,6 @@ pub fn session_status(instance: &str, cx: &App) -> Option<AnyElement> {
                 .gap(px(8.))
                 .min_w_0()
                 .child(moonglass::motion::spinner(
-                    "session-connecting",
                     icon(IconName::Loader, c.muted).size(px(14.)),
                     cx,
                 ))

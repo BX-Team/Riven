@@ -1,7 +1,7 @@
 use gpui::{
     AnyElement, App, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div, px,
 };
-use moonglass::theme::ActiveTheme as _;
+use moonglass::theme::{ActiveTheme as _, Elevation};
 use moonglass::{Button, ButtonSize, IconName, h_flex, v_flex};
 
 use riven_play::PlayUser;
@@ -9,7 +9,6 @@ use riven_play::lobby::Lobby;
 use rust_i18n::t;
 
 use super::{Joining, PlayState, panel::panel_open, people::avatar};
-use crate::gui::widgets::dialog;
 
 /// Height of an invite in the corner; fixed, so the notifications above it know where to start.
 const INVITE_HEIGHT: f32 = 92.;
@@ -73,7 +72,7 @@ fn invite_toast(lobby: &Lobby, from: &PlayUser, busy: bool, cx: &App) -> gpui::D
         .border_1()
         .border_color(c.border)
         .bg(c.panel)
-        .shadow(dialog::popup_shadow(cx))
+        .shadow(cx.theme().shadow(Elevation::Popover))
         .child(h_flex().h(px(28.)).flex_none().child(avatar(
             from.shown(),
             from.image.as_deref(),

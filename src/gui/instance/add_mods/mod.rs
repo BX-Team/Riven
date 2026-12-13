@@ -682,7 +682,7 @@ impl AddMods {
         let _ = self
             .view
             .update(cx, |view, cx| view.show_kind(kind, window, cx));
-        AppState::global(cx).update(cx, |s, cx| s.close_modal(cx));
+        moonglass::dialog::close(window, cx);
     }
 
     fn run(&mut self, job: Job, window: &mut Window, cx: &mut Context<Self>) {
@@ -875,9 +875,7 @@ impl AddMods {
                     .ghost()
                     .icon(IconName::Close)
                     .tooltip(t!("common.close"))
-                    .on_click(|_, _, cx| {
-                        AppState::global(cx).update(cx, |s, cx| s.close_modal(cx))
-                    }),
+                    .on_click(|_, window, cx| moonglass::dialog::close(window, cx)),
             )
             .into_any_element()
     }
@@ -1201,6 +1199,12 @@ pub fn open(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let dialog = cx.new(|cx| AddMods::new(id, view, kind, window, cx));
-    dialog::open(dialog.into(), WIDTH, cx);
+    let name = AppState::global(cx)
+        .read(cx)
+        .instance(&id)
+        .map_or_else(|| id.clone(), |i| i.name.clone());
+    let title = t!("add_content.title", name = name);
+    dialog::open(title, WIDTH, window, cx, |window, cx| {
+        AddMods::new(id, view, kind, window, cx)
+    });
 }

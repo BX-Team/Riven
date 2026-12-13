@@ -127,7 +127,7 @@ pub fn visibility_color(v: Visibility, cx: &App) -> gpui::Hsla {
     let c = cx.theme().colors;
     match v {
         Visibility::Online => c.ok,
-        Visibility::Busy => moonglass::theme::danger(),
+        Visibility::Busy => cx.theme().colors.danger,
         Visibility::Invisible => c.muted,
     }
 }

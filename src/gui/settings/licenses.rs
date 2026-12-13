@@ -9,7 +9,6 @@ use gpui::{
 use gpui_base::input::{InputEvent, InputState};
 use rust_i18n::t;
 
-use crate::gui::common::state::AppState;
 use crate::gui::widgets::dialog;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, IconName, TextField, Tone, chip, h_flex, scrollbar, v_flex};
@@ -115,8 +114,7 @@ fn families() -> &'static [SharedString] {
 }
 
 pub fn open(window: &mut Window, cx: &mut App) {
-    let view = cx.new(|cx| LicensesDialog::new(window, cx));
-    dialog::open(view.into(), WIDTH, cx);
+    dialog::open(t!("licenses.title"), WIDTH, window, cx, LicensesDialog::new);
 }
 
 /// Every component with its license: a searchable list, and the selected one's text.
@@ -385,9 +383,7 @@ impl Render for LicensesDialog {
                     .ghost()
                     .icon(IconName::Close)
                     .tooltip(t!("common.close"))
-                    .on_click(|_, _, cx| {
-                        AppState::global(cx).update(cx, |s, cx| s.close_modal(cx))
-                    }),
+                    .on_click(|_, window, cx| moonglass::dialog::close(window, cx)),
             );
         v_flex()
             .h(px(HEIGHT))

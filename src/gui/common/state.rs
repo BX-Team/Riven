@@ -1,13 +1,12 @@
 use std::collections::HashMap;
 
-use gpui::{AnyView, App, AppContext as _, Context, Entity, Global, Pixels};
+use gpui::{App, AppContext as _, Context, Entity, Global, Window};
 use riven_format::{Account, Accounts, Instance, Settings};
 use riven_launch::instances::Instances;
 
 use super::session::Session;
 use crate::gui::instance::mods;
 use crate::gui::shell::updater;
-use moonglass::{ContextMenu, MenuEntry, Modal};
 
 /// The screen shown next to the sidebar.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,6 +14,16 @@ pub enum Route {
     Instance(String),
     Settings,
     Empty,
+}
+
+/// Runs `f` in the main window once the current update is over, for work that has no window at hand.
+pub fn in_main_window(cx: &mut App, f: impl FnOnce(&mut Window, &mut App) + 'static) {
+    cx.defer(move |cx| {
+        let Some(handle) = AppState::global(cx).read(cx).main_window else {
+            return;
+        };
+        let _ = handle.update(cx, |_, window, cx| f(window, cx));
+    });
 }
 
 /// Everything the views share: launcher settings, instances and accounts.
@@ -37,9 +46,6 @@ pub struct AppState {
     pub route: Route,
     /// A load or save that failed, shown until the next success.
     pub error: Option<String>,
-    pub modal: Option<Modal>,
-    modal_serial: u64,
-    pub context_menu: Option<ContextMenu>,
     /// Launches and pack installs by instance id, kept after they end for their log.
     pub sessions: HashMap<String, Session>,
     /// Bumped when an install or update changed an instance's files, so open views read them again.
@@ -206,9 +212,6 @@ impl AppState {
             accounts,
             route,
             error,
-            modal: None,
-            modal_serial: 0,
-            context_menu: None,
             sessions: HashMap::new(),
             scans: HashMap::new(),
             pack_updates: HashMap::new(),
@@ -311,71 +314,6 @@ impl AppState {
             .map(|(i, _)| Route::Instance(i.clone()));
         self.settings.selected_instance = None;
         self.navigate(next.unwrap_or(Route::Empty), cx);
-    }
-
-    pub fn open_modal(&mut self, view: AnyView, width: Pixels, cx: &mut Context<Self>) {
-        let focus = cx.focus_handle();
-        self.modal_serial += 1;
-        self.modal = Some(Modal {
-            view,
-            width,
-            focus,
-            serial: self.modal_serial,
-            closing: false,
-        });
-        cx.notify();
-    }
-
-    /// Opens a menu at the pointer, replacing one already open.
-    pub fn open_context_menu(
-        &mut self,
-        position: gpui::Point<Pixels>,
-        entries: Vec<MenuEntry>,
-        cx: &mut Context<Self>,
-    ) {
-        self.modal_serial += 1;
-        self.context_menu = Some(ContextMenu {
-            position,
-            entries,
-            serial: self.modal_serial,
-        });
-        cx.notify();
-    }
-
-    pub fn close_context_menu(&mut self, cx: &mut Context<Self>) {
-        if self.context_menu.take().is_some() {
-            cx.notify();
-        }
-    }
-
-    /// Fades the modal out, then drops it.
-    pub fn close_modal(&mut self, cx: &mut Context<Self>) {
-        let Some(modal) = &mut self.modal else {
-            return;
-        };
-        if cx.reduce_motion() {
-            self.modal = None;
-            cx.notify();
-            return;
-        }
-        if modal.closing {
-            return;
-        }
-        modal.closing = true;
-        let serial = modal.serial;
-        cx.notify();
-        cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(moonglass::motion::EXIT)
-                .await;
-            let _ = this.update(cx, |s, cx| {
-                if s.modal.as_ref().is_some_and(|m| m.serial == serial) {
-                    s.modal = None;
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
     }
 
     /// Where "back" leads from screens that hide the instance list.

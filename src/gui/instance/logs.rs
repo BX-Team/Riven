@@ -17,7 +17,7 @@ use crate::gui::common::runtime;
 use crate::gui::common::state::AppState;
 use crate::gui::common::time;
 use crate::gui::shell::app;
-use moonglass::theme::{ActiveTheme as _, Palette};
+use moonglass::theme::{ActiveTheme as _, Elevation, Palette};
 use moonglass::{Button, IconName, TextField, h_flex, icon, scrollbar, scrollbars, v_flex};
 use riven_launch::instances::logs::{LogFile, LogKind};
 
@@ -488,7 +488,7 @@ impl LogsView {
             .border_1()
             .border_color(c.border)
             .bg(c.panel)
-            .shadow(crate::gui::widgets::dialog::popup_shadow(cx))
+            .shadow(cx.theme().shadow(Elevation::Popover))
             .child(
                 TextField::new(&self.find.input)
                     .leading(IconName::Search)

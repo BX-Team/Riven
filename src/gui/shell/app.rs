@@ -55,8 +55,6 @@ pub struct RivenApp {
     route: Route,
     /// Holds focus when nothing else does, so the window-wide shortcuts reach the app.
     focus: FocusHandle,
-    /// The modal that last got focus, so each one takes it once.
-    modal_focus: u64,
     _state: Subscription,
 }
 
@@ -84,12 +82,11 @@ impl RivenApp {
             settings,
             route: Route::Empty,
             focus: cx.focus_handle(),
-            modal_focus: 0,
             _state,
         };
         app.focus.focus(window, cx);
         app.sync(window, cx);
-        cx.defer(super::welcome::open_if_new);
+        window.defer(cx, super::welcome::open_if_new);
         cx.defer(super::updater::check_at_startup);
         AppState::global(cx).update(cx, |s, cx| {
             s.load_skins(cx);
@@ -139,13 +136,12 @@ impl RivenApp {
     }
 
     /// Escape or the mouse's back button: closes the topmost popup, else leaves settings.
-    fn back(state: &Entity<AppState>, cx: &mut App) {
+    fn back(state: &Entity<AppState>, window: &mut Window, cx: &mut App) {
+        if moonglass::dialog::is_open(window, cx) {
+            return moonglass::dialog::close(window, cx);
+        }
         state.update(cx, |s, cx| {
-            if s.context_menu.is_some() {
-                s.close_context_menu(cx);
-            } else if s.modal.is_some() {
-                s.close_modal(cx);
-            } else if s.route == Route::Settings {
+            if s.route == Route::Settings {
                 let home = s.home();
                 s.navigate(home, cx);
             }
@@ -166,26 +162,11 @@ impl RivenApp {
     /// Only from the library: settings hide the sidebar it belongs to.
     fn new_instance(&mut self, _: &NewInstance, window: &mut Window, cx: &mut Context<Self>) {
         let state = self.state.read(cx);
-        if state.modal.is_none() && matches!(state.route, Route::Instance(_) | Route::Empty) {
+        if matches!(state.route, Route::Instance(_) | Route::Empty)
+            && !moonglass::dialog::is_open(window, cx)
+        {
             create::open(window, cx);
         }
-    }
-
-    /// Gives a new modal focus unless its view already took it, so Escape closes it.
-    fn focus_modal(&mut self, modal: Option<&moonglass::Modal>, window: &mut Window, cx: &mut App) {
-        if window.focused(cx).is_none() {
-            self.focus.focus(window, cx);
-        }
-        let Some(m) = modal.filter(|m| m.serial != self.modal_focus) else {
-            return;
-        };
-        self.modal_focus = m.serial;
-        let focus = m.focus.clone();
-        window.on_next_frame(move |window, cx| {
-            if !focus.contains_focused(window, cx) {
-                focus.focus(window, cx);
-            }
-        });
     }
 
     fn render_sidebar(
@@ -253,10 +234,9 @@ impl RivenApp {
                         }
                     }
                 })
-                .on_mouse_down(MouseButton::Right, move |event, _, cx| {
+                .on_mouse_down(MouseButton::Right, move |event, window, cx| {
                     let entries = instance_menu(&id, &name, cx);
-                    AppState::global(cx)
-                        .update(cx, |s, cx| s.open_context_menu(event.position, entries, cx));
+                    crate::gui::widgets::menu::open(event.position, entries, window, cx);
                 })
                 .into_any_element()
             })
@@ -362,8 +342,8 @@ fn instance_menu(id: &str, name: &str, cx: &App) -> Vec<MenuEntry> {
     }
     entries.push(MenuEntry::Separator);
     entries.push(
-        MenuEntry::action(t!("instance.delete"), move |_, cx| {
-            settings::confirm_delete(delete.clone(), name.clone(), cx)
+        MenuEntry::action(t!("instance.delete"), move |window, cx| {
+            settings::confirm_delete(delete.clone(), name.clone(), window, cx)
         })
         .icon(IconName::Trash)
         .danger()
@@ -423,11 +403,11 @@ fn back_button(state: Entity<AppState>) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |_, _, window, _| {
-            window.on_mouse_event(move |e: &MouseDownEvent, phase, _, cx| {
+            window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
                 if phase == DispatchPhase::Bubble
                     && e.button == MouseButton::Navigate(NavigationDirection::Back)
                 {
-                    RivenApp::back(&state, cx);
+                    RivenApp::back(&state, window, cx);
                 }
             });
         },
@@ -524,9 +504,9 @@ impl Render for RivenApp {
         let c = cx.theme().colors;
         let st = self.state.read(cx);
         let route = st.route.clone();
-        let modal = st.modal.clone();
-        let context = st.context_menu.clone();
-        self.focus_modal(modal.as_ref(), window, cx);
+        if window.focused(cx).is_none() {
+            self.focus.focus(window, cx);
+        }
         let bar = match &route {
             Route::Instance(id) => {
                 let centered = self
@@ -581,7 +561,6 @@ impl Render for RivenApp {
         let toast_bottom = if bar.is_some() { 88. } else { 16. };
         let (invites, invites_room) = invites::invite_cards(window, cx);
         let toasts = moonglass::toast::render(toast_bottom + invites_room, window, cx);
-        let state = self.state.clone();
         let back = self.state.clone();
         let edges = moonglass::chrome::resize_edges(window);
         v_flex()
@@ -591,7 +570,7 @@ impl Render for RivenApp {
             .track_focus(&self.focus)
             .on_action({
                 let state = self.state.clone();
-                move |_: &Back, _, cx| Self::back(&state, cx)
+                move |_: &Back, window, cx| Self::back(&state, window, cx)
             })
             .on_action(cx.listener(Self::open_settings))
             .on_action(cx.listener(Self::new_instance))
@@ -601,15 +580,9 @@ impl Render for RivenApp {
             .child(div().flex_1().min_h_0().child(body))
             .children(bar)
             .children(edges)
-            .when_some(modal, |root, m| {
-                // The dialog is deferred above this layer; without it hover and scroll reach the screen.
+            // The dialog is drawn above this view; without the layer hover and scroll reach the screen.
+            .when(moonglass::dialog::is_open(window, cx), |root| {
                 root.child(div().absolute().inset_0().occlude())
-                    .child(moonglass::modal(
-                        &m,
-                        move |_, cx| state.update(cx, |s, cx| s.close_modal(cx)),
-                        window,
-                        cx,
-                    ))
             })
             // Dialogs are deferred at priority 10; toasts go over them, context menus (30) over both.
             .child(gpui::deferred(toasts).with_priority(20))
@@ -625,14 +598,5 @@ impl Render for RivenApp {
             })
             .child(drop_zone(cx))
             .child(back_button(back))
-            .when_some(context, |root, menu| {
-                let state = self.state.clone();
-                root.child(moonglass::context_menu(
-                    &menu,
-                    move |_, cx| state.update(cx, |s, cx| s.close_context_menu(cx)),
-                    window,
-                    cx,
-                ))
-            })
     }
 }

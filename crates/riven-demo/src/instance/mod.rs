@@ -11,7 +11,7 @@ use gpui::{
 use moonglass::theme::ActiveTheme as _;
 use moonglass::toast::ToastKind;
 use moonglass::{
-    ActionMenu, Button, IconName, MenuEntry, Modal, Switch, Tabs, TextField, h_flex, icon, motion,
+    ActionMenu, Button, Dialog, IconName, MenuEntry, Switch, Tabs, TextField, h_flex, icon, motion,
     placeholder, v_flex,
 };
 
@@ -128,18 +128,12 @@ impl Demo {
         cx.notify();
     }
 
-    fn open_add(&mut self, ix: usize, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
+    fn open_add(&self, ix: usize, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
         let demo = cx.entity().downgrade();
         let view = cx.new(|cx| AddDialog::new(demo, ix, kind, window, cx));
-        self.modal_serial += 1;
-        self.modal = Some(Modal {
-            view: view.into(),
-            width: px(820.),
-            focus: cx.focus_handle(),
-            serial: self.modal_serial,
-            closing: false,
-        });
-        cx.notify();
+        Dialog::new(format!("Add {}", kind.noun()), move |_, _| view.clone())
+            .width(px(820.))
+            .open(window, cx);
     }
 
     pub(crate) fn render_instance(

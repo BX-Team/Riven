@@ -3,6 +3,9 @@ common:
   cancel: Cancel
   close: Close
   stop: Stop
+  minimize: Minimize
+  maximize: Maximize
+  restore: Restore
 editor:
   undo: Undo
   redo: Redo

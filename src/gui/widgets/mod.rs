@@ -6,6 +6,7 @@ pub mod help;
 pub mod java_picker;
 pub mod markdown;
 pub mod memory_slider;
+pub mod menu;
 pub mod modrinth;
 pub mod problem;
 pub mod tiles;

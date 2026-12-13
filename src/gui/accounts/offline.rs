@@ -124,7 +124,7 @@ impl Render for AddOffline {
             .gap(px(14.))
             .child(field(
                 t!("accounts.player_name"),
-                TextField::new(&self.name),
+                TextField::new(&self.name).invalid(self.error.is_some()),
                 cx,
             ))
             .when_some(self.error.clone(), |this, error| {
@@ -151,6 +151,8 @@ pub fn open_add_offline(window: &mut Window, cx: &mut App) {
 }
 
 pub fn open_add_offline_then(back: Option<Back>, window: &mut Window, cx: &mut App) {
-    let form = cx.new(|cx| AddOffline::new(back, window, cx));
-    open(form.into(), 400., cx);
+    let title = t!("accounts.add_offline");
+    open(title, 400., window, cx, |window, cx| {
+        AddOffline::new(back, window, cx)
+    });
 }

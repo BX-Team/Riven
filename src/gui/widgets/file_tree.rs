@@ -3,12 +3,11 @@ use std::path::Path;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, Context, EventEmitter, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, Pixels, Point, Render, SharedString, StatefulInteractiveElement as _,
-    Styled as _, UniformListScrollHandle, Window, div, px, uniform_list,
+    Context, EventEmitter, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    Pixels, Point, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
+    UniformListScrollHandle, Window, div, px, uniform_list,
 };
 
-use crate::gui::common::state;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{IconName, h_flex, icon, scrollbar};
 
@@ -245,8 +244,4 @@ pub fn scan(root: &Path, tops: &[&str]) -> Vec<Node> {
         }
     }
     out
-}
-
-pub fn open_menu(position: Point<Pixels>, entries: Vec<moonglass::MenuEntry>, cx: &mut App) {
-    state::AppState::global(cx).update(cx, |s, cx| s.open_context_menu(position, entries, cx));
 }

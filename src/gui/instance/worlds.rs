@@ -2,9 +2,9 @@ use std::path::PathBuf;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
-    MouseButton, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Subscription, WeakEntity, Window, div, img, px,
+    AnyElement, App, Context, Entity, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Subscription, WeakEntity, Window, div, img, px,
 };
 use riven_launch::instances::worlds::{self, Backup, Difficulty, GameMode, World};
 use rust_i18n::t;
@@ -18,7 +18,6 @@ use crate::gui::common::state::AppState;
 use crate::gui::common::time;
 use crate::gui::shell::launch_bar;
 use crate::gui::widgets::dialog;
-use crate::gui::widgets::file_tree;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
     ActionMenu, Button, ButtonSize, IconName, MenuEntry, Tone, W_SEMIBOLD, chip, h_flex, icon,
@@ -311,9 +310,9 @@ impl WorldsView {
             entries.push(
                 MenuEntry::action(
                     t!("worlds.open_backups", n = row.backups.len()),
-                    move |_, cx| {
+                    move |window, cx| {
                         if let Some(view) = view.upgrade() {
-                            open_backups(view, folder.clone(), name.clone(), cx);
+                            open_backups(view, folder.clone(), name.clone(), window, cx);
                         }
                     },
                 )
@@ -350,7 +349,7 @@ impl WorldsView {
         entries.push(MenuEntry::Separator);
         let name = world.name.clone();
         entries.push(
-            MenuEntry::action(t!("worlds.delete"), move |_, cx| {
+            MenuEntry::action(t!("worlds.delete"), move |window, cx| {
                 let (view, folder) = (view.clone(), folder.clone());
                 dialog::confirm(
                     t!("worlds.delete_title", name = name),
@@ -360,6 +359,7 @@ impl WorldsView {
                         let folder = folder.clone();
                         let _ = view.update(cx, |this, cx| this.delete(folder, cx));
                     },
+                    window,
                     cx,
                 );
             })
@@ -454,8 +454,8 @@ impl WorldsView {
                 .ghost()
                 .icon(IconName::History)
                 .tooltip(t!("worlds.open_backups", n = row.backups.len()))
-                .on_click(move |_, _, cx| {
-                    open_backups(view.clone(), folder.clone(), name.clone(), cx)
+                .on_click(move |_, window, cx| {
+                    open_backups(view.clone(), folder.clone(), name.clone(), window, cx)
                 })
         };
         let folder = world.folder.clone();
@@ -465,11 +465,7 @@ impl WorldsView {
             Button::new(("world-busy", ix))
                 .outline()
                 .disabled(true)
-                .child(motion::spinner(
-                    SharedString::from(format!("world-spin-{ix}")),
-                    icon(IconName::Loader, c.muted),
-                    cx,
-                ))
+                .child(motion::spinner(icon(IconName::Loader, c.muted), cx))
                 .label(t!("worlds.working"))
         } else {
             Button::new(("world-backup", ix))
@@ -504,8 +500,8 @@ impl WorldsView {
             .border_1()
             .border_color(border)
             .bg(c.panel)
-            .on_mouse_down(MouseButton::Right, move |event, _, cx| {
-                file_tree::open_menu(event.position, menu_entries.clone(), cx)
+            .on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                crate::gui::widgets::menu::open(event.position, menu_entries.clone(), window, cx)
             })
             .child(picture)
             .child(
@@ -765,15 +761,21 @@ struct BackupsDialog {
     _observe: Subscription,
 }
 
-fn open_backups(view: Entity<WorldsView>, folder: String, name: String, cx: &mut App) {
-    let dialog = cx.new(|cx| BackupsDialog {
+fn open_backups(
+    view: Entity<WorldsView>,
+    folder: String,
+    name: String,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let title = t!("worlds.backups_title", name = name);
+    dialog::open(title, 560., window, cx, |_, cx| BackupsDialog {
         _observe: cx.observe(&view, |_, _, cx| cx.notify()),
         view,
         folder,
         name,
         asking: None,
     });
-    dialog::open(dialog.into(), 560., cx);
 }
 
 impl BackupsDialog {
@@ -964,7 +966,7 @@ impl Render for BackupsDialog {
             .outline()
             .size(ButtonSize::Md)
             .label(t!("common.close"))
-            .on_click(|_, _, cx| AppState::global(cx).update(cx, |s, cx| s.close_modal(cx)));
+            .on_click(|_, window, cx| moonglass::dialog::close(window, cx));
         let description = if backups.is_empty() {
             t!("worlds.backups_hint").to_string()
         } else {

@@ -3,16 +3,11 @@ use gpui::{
     Anchor, AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, div, px,
 };
-use gpui_base::Popover;
 use rust_i18n::t;
 
 use super::{AddMods, kind_word};
-use crate::gui::common::state::AppState;
-use crate::gui::widgets::dialog::popup_shadow;
 use moonglass::theme::ActiveTheme as _;
-use moonglass::{
-    Button, ButtonSize, IconName, Tone, UiText as _, chip, h_flex, icon, motion, v_flex,
-};
+use moonglass::{Button, ButtonSize, IconName, Popover, Tone, chip, h_flex, icon, motion, v_flex};
 
 const QUEUE_WIDTH: f32 = 340.;
 
@@ -37,108 +32,98 @@ impl AddMods {
         let items = self.queue.clone();
         let deps: Vec<String> = deps.into_iter().map(|n| n.title).collect();
         let add = cx.entity().downgrade();
-        Popover::new("queue")
-            .anchor(Anchor::BottomRight)
-            .offset(px(6.))
-            .trigger(trigger)
-            .content(move |_, window, cx| {
-                let c = cx.theme().colors;
-                let rows = items.iter().enumerate().map(|(i, item)| {
-                    let key = item.key.clone();
-                    let add = add.clone();
-                    h_flex()
-                        .gap(px(8.))
-                        .px(px(8.))
-                        .h(px(32.))
-                        .rounded(px(6.))
-                        .hover(|s| s.bg(c.row))
-                        .child(chip(kind_word(Some(item.kind)), Tone::Muted, cx))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .child(item.title.clone()),
-                        )
-                        .when(item.version.is_some() || item.link.is_some(), |r| {
-                            r.child(
-                                div()
-                                    .flex_none()
-                                    .text_size(px(11.))
-                                    .text_color(c.muted)
-                                    .child(if item.link.is_some() {
-                                        t!("add_content.by_link").to_string()
-                                    } else {
-                                        t!("add_content.pinned").to_string()
-                                    }),
-                            )
-                        })
-                        .child(
-                            Button::new(("queue-remove", i))
-                                .ghost()
-                                .size(ButtonSize::Xs)
-                                .icon(IconName::Close)
-                                .tooltip(t!("add_content.remove"))
-                                .on_click(move |_, _, cx| {
-                                    let _ = add.update(cx, |add, cx| add.dequeue(&key, cx));
-                                }),
-                        )
-                });
-                let clear = add.clone();
-                let panel = v_flex()
-                    .ui_text(cx)
-                    .w(px(QUEUE_WIDTH))
-                    .rounded(px(8.))
-                    .border_1()
-                    .border_color(c.border)
-                    .bg(c.panel)
-                    .shadow(popup_shadow(cx))
+        Popover::new("queue", trigger, move |_, _, cx| {
+            let c = cx.theme().colors;
+            let rows = items.iter().enumerate().map(|(i, item)| {
+                let key = item.key.clone();
+                let add = add.clone();
+                h_flex()
+                    .gap(px(8.))
+                    .px(px(8.))
+                    .h(px(32.))
+                    .rounded(px(6.))
+                    .hover(|s| s.bg(c.row))
+                    .child(chip(kind_word(Some(item.kind)), Tone::Muted, cx))
                     .child(
-                        v_flex()
-                            .id("queue-list")
-                            .max_h(px(320.))
-                            .overflow_y_scroll()
-                            .p(px(4.))
-                            .gap(px(1.))
-                            .children(rows),
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(item.title.clone()),
                     )
-                    .when(!deps.is_empty(), |panel| {
-                        panel.child(
+                    .when(item.version.is_some() || item.link.is_some(), |r| {
+                        r.child(
                             div()
-                                .px(px(12.))
-                                .py(px(8.))
-                                .border_t_1()
-                                .border_color(c.border)
-                                .text_size(px(12.))
-                                .text_color(c.warn)
-                                .child(
-                                    t!("add_content.queue_with", names = deps.join(", "))
-                                        .to_string(),
-                                ),
+                                .flex_none()
+                                .text_size(px(11.))
+                                .text_color(c.muted)
+                                .child(if item.link.is_some() {
+                                    t!("add_content.by_link").to_string()
+                                } else {
+                                    t!("add_content.pinned").to_string()
+                                }),
                         )
                     })
                     .child(
-                        h_flex()
-                            .px(px(8.))
-                            .py(px(6.))
+                        Button::new(("queue-remove", i))
+                            .ghost()
+                            .size(ButtonSize::Xs)
+                            .icon(IconName::Close)
+                            .tooltip(t!("add_content.remove"))
+                            .on_click(move |_, _, cx| {
+                                let _ = add.update(cx, |add, cx| add.dequeue(&key, cx));
+                            }),
+                    )
+            });
+            let clear = add.clone();
+            v_flex()
+                .child(
+                    v_flex()
+                        .id("queue-list")
+                        .max_h(px(320.))
+                        .overflow_y_scroll()
+                        .p(px(4.))
+                        .gap(px(1.))
+                        .children(rows),
+                )
+                .when(!deps.is_empty(), |panel| {
+                    panel.child(
+                        div()
+                            .px(px(12.))
+                            .py(px(8.))
                             .border_t_1()
                             .border_color(c.border)
+                            .text_size(px(12.))
+                            .text_color(c.warn)
                             .child(
-                                Button::new("queue-clear")
-                                    .ghost()
-                                    .label(t!("add_content.clear_queue"))
-                                    .on_click(move |_, window, cx| {
-                                        let _ = clear.update(cx, |add, cx| {
-                                            add.queue.clear();
-                                            cx.notify();
-                                        });
-                                        window.refresh();
-                                    }),
+                                t!("add_content.queue_with", names = deps.join(", ")).to_string(),
                             ),
-                    );
-                motion::enter("queue-in", panel, 6., window, cx)
-            })
-            .into_any_element()
+                    )
+                })
+                .child(
+                    h_flex()
+                        .px(px(8.))
+                        .py(px(6.))
+                        .border_t_1()
+                        .border_color(c.border)
+                        .child(
+                            Button::new("queue-clear")
+                                .ghost()
+                                .label(t!("add_content.clear_queue"))
+                                .on_click(move |_, window, cx| {
+                                    let _ = clear.update(cx, |add, cx| {
+                                        add.queue.clear();
+                                        cx.notify();
+                                    });
+                                    window.refresh();
+                                }),
+                        ),
+                )
+        })
+        .anchor(Anchor::BottomRight)
+        .w(px(QUEUE_WIDTH))
+        .p_0()
+        .into_any_element()
     }
 
     /// The bar at the bottom: files, what happened, the queue and installing it; always one line high.
@@ -228,9 +213,7 @@ impl AddMods {
                         .outline()
                         .size(ButtonSize::Md)
                         .label(t!("add_mods.done"))
-                        .on_click(|_, _, cx| {
-                            AppState::global(cx).update(cx, |s, cx| s.close_modal(cx))
-                        }),
+                        .on_click(|_, window, cx| moonglass::dialog::close(window, cx)),
                 ),
                 (None, false) => row.child(self.render_queue(cx)).child(
                     Button::new("install-queue")

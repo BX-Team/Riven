@@ -2,18 +2,14 @@ use std::rc::Rc;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Anchor, AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    AnyElement, App, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
-use gpui_base::Popover;
 use riven_sources::{Category, Sort};
 use rust_i18n::t;
 
-use crate::gui::widgets::dialog::popup_shadow;
 use moonglass::theme::ActiveTheme as _;
-use moonglass::{
-    Button, Checkbox, Dropdown, IconName, MenuItem, UiText as _, icon, motion, v_flex,
-};
+use moonglass::{Button, Checkbox, Dropdown, IconName, MenuItem, Popover, icon, v_flex};
 
 /// Width of every filter control when there is room, so a pick never moves its neighbours.
 pub const FILTER_WIDTH: f32 = 184.;
@@ -118,81 +114,71 @@ pub fn categories_picker(
         .child(icon(IconName::ChevronDown, c.muted).size(px(12.)));
     let picked: Vec<String> = picked.to_vec();
     let on_change: OnCategories = Rc::new(on_change);
-    Popover::new(id)
-        .anchor(Anchor::TopLeft)
-        .offset(px(4.))
-        .trigger(trigger)
-        .content(move |_, window, cx| {
-            let c = cx.theme().colors;
-            let sections = groups.iter().enumerate().map(|(g, (header, items))| {
-                let boxes = items.iter().enumerate().map(|(i, (name, label))| {
-                    let on = picked.contains(name);
-                    let (name, picked, on_change) =
-                        (name.clone(), picked.clone(), on_change.clone());
-                    div().w(px(132.)).child(
-                        Checkbox::new(SharedString::from(format!("{id}-{g}-{i}")), on)
-                            .label(label.clone())
-                            .on_change(move |checked: &bool, window, cx| {
-                                let mut next = picked.clone();
-                                next.retain(|n| *n != name);
-                                if *checked {
-                                    next.push(name.clone());
-                                }
-                                on_change(next, window, cx);
-                            }),
-                    )
-                });
-                v_flex()
-                    .gap(px(6.))
-                    .child(
-                        div()
-                            .text_size(px(11.))
-                            .text_color(c.muted)
-                            .child(header_label(header).to_uppercase()),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap_x(px(8.))
-                            .gap_y(px(6.))
-                            .children(boxes),
-                    )
-            });
-            let clear = on_change.clone();
-            let panel = v_flex()
-                .ui_text(cx)
-                .w(px(300.))
-                .rounded(px(8.))
-                .border_1()
-                .border_color(c.border)
-                .bg(c.panel)
-                .shadow(popup_shadow(cx))
-                .child(
-                    v_flex()
-                        .id((id, 1usize))
-                        .max_h(px(380.))
-                        .overflow_y_scroll()
-                        .p(px(12.))
-                        .gap(px(14.))
-                        .children(sections),
+    Popover::new(id, trigger, move |_, _, cx| {
+        let c = cx.theme().colors;
+        let sections = groups.iter().enumerate().map(|(g, (header, items))| {
+            let boxes = items.iter().enumerate().map(|(i, (name, label))| {
+                let on = picked.contains(name);
+                let (name, picked, on_change) = (name.clone(), picked.clone(), on_change.clone());
+                div().w(px(132.)).child(
+                    Checkbox::new(SharedString::from(format!("{id}-{g}-{i}")), on)
+                        .label(label.clone())
+                        .on_change(move |checked: &bool, window, cx| {
+                            let mut next = picked.clone();
+                            next.retain(|n| *n != name);
+                            if *checked {
+                                next.push(name.clone());
+                            }
+                            on_change(next, window, cx);
+                        }),
                 )
-                .when(!picked.is_empty(), |panel| {
-                    panel.child(
-                        div()
-                            .px(px(8.))
-                            .py(px(6.))
-                            .border_t_1()
-                            .border_color(c.border)
-                            .child(
-                                Button::new((id, 2usize))
-                                    .ghost()
-                                    .label(t!("filters.reset"))
-                                    .on_click(move |_, window, cx| clear(Vec::new(), window, cx)),
-                            ),
-                    )
-                });
-            motion::enter("categories-in", panel, -6., window, cx)
-        })
-        .into_any_element()
+            });
+            v_flex()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(c.muted)
+                        .child(header_label(header).to_uppercase()),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap_x(px(8.))
+                        .gap_y(px(6.))
+                        .children(boxes),
+                )
+        });
+        let clear = on_change.clone();
+        v_flex()
+            .child(
+                v_flex()
+                    .id((id, 1usize))
+                    .max_h(px(380.))
+                    .overflow_y_scroll()
+                    .p(px(12.))
+                    .gap(px(14.))
+                    .children(sections),
+            )
+            .when(!picked.is_empty(), |panel| {
+                panel.child(
+                    div()
+                        .px(px(8.))
+                        .py(px(6.))
+                        .border_t_1()
+                        .border_color(c.border)
+                        .child(
+                            Button::new((id, 2usize))
+                                .ghost()
+                                .label(t!("filters.reset"))
+                                .on_click(move |_, window, cx| clear(Vec::new(), window, cx)),
+                        ),
+                )
+            })
+    })
+    .w(px(300.))
+    .p_0()
+    .offset(px(4.))
+    .into_any_element()
 }

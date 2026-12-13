@@ -1,12 +1,13 @@
+use std::cell::OnceCell;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, AppContext as _, Context, FontWeight, IntoElement, ParentElement as _, Render,
-    SharedString, Styled as _, Window, div, px, relative,
+    AnyElement, App, AppContext as _, Context, Entity, FontWeight, IntoElement, ParentElement as _,
+    Render, SharedString, Styled as _, Window, div, px, relative,
 };
 use rust_i18n::t;
 
-use crate::gui::common::state::AppState;
+use crate::gui::common::state::in_main_window;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, h_flex, v_flex};
 
@@ -32,7 +33,7 @@ pub type Back = Rc<dyn Fn(&mut App)>;
 pub fn leave(back: Option<&Back>, cx: &mut App) {
     match back {
         Some(back) => back(cx),
-        None => AppState::global(cx).update(cx, |s, cx| s.close_modal(cx)),
+        None => in_main_window(cx, moonglass::dialog::close),
     }
 }
 
@@ -108,8 +109,21 @@ fn shell(
         .into_any_element()
 }
 
-pub fn open(view: gpui::AnyView, width: f32, cx: &mut App) {
-    AppState::global(cx).update(cx, |s, cx| s.open_modal(view, px(width), cx));
+/// Opens the dialog `build` makes; `label` names it for screen readers.
+pub fn open<V: Render>(
+    label: impl Into<SharedString>,
+    width: f32,
+    window: &mut Window,
+    cx: &mut App,
+    build: impl FnOnce(&mut Window, &mut Context<V>) -> V,
+) {
+    let view = Rc::new(OnceCell::<Entity<V>>::new());
+    let shown = view.clone();
+    moonglass::Dialog::new(label, move |_, _| div().children(shown.get().cloned()))
+        .width(px(width))
+        .open(window, cx);
+    // Built after opening, which takes the focus: the view may give it to one of its fields.
+    let _ = view.set(cx.new(|cx| build(window, cx)));
 }
 
 type OnConfirm = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -134,7 +148,7 @@ impl Render for Confirm {
                 .size(ButtonSize::Md)
                 .label(self.action.clone())
                 .on_click(move |_, window, cx| {
-                    AppState::global(cx).update(cx, |s, cx| s.close_modal(cx));
+                    moonglass::dialog::close(window, cx);
                     on_confirm(window, cx);
                 }),
             None,
@@ -149,15 +163,16 @@ pub fn confirm(
     message: impl Into<SharedString>,
     action: impl Into<SharedString>,
     on_confirm: impl Fn(&mut Window, &mut App) + 'static,
+    window: &mut Window,
     cx: &mut App,
 ) {
-    let view = cx.new(|_| Confirm {
-        title: title.into(),
+    let title = title.into();
+    open(title.clone(), 420., window, cx, |_, _| Confirm {
+        title,
         message: message.into(),
         action: action.into(),
         on_confirm: Rc::new(on_confirm),
     });
-    open(view.into(), 420., cx);
 }
 
 /// A sign-in code in large type, with a button that copies it.
@@ -193,27 +208,4 @@ pub fn device_code<V: 'static>(
                     }),
             ),
         )
-}
-
-/// The shadow under popovers: a wide soft one on light themes; a short faint one on dark themes,
-/// where a wide one reads as a dark, banded halo.
-pub fn popup_shadow(cx: &gpui::App) -> Vec<gpui::BoxShadow> {
-    use moonglass::theme::ActiveTheme as _;
-    if cx.theme().dark {
-        vec![gpui_base::box_shadow(
-            0.,
-            4.,
-            14.,
-            0.,
-            gpui::hsla(0., 0., 0., 0.22),
-        )]
-    } else {
-        vec![gpui_base::box_shadow(
-            0.,
-            20.,
-            50.,
-            0.,
-            gpui::hsla(0., 0., 0., 0.5),
-        )]
-    }
 }

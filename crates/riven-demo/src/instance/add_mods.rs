@@ -302,15 +302,12 @@ impl Render for AddDialog {
             },
         )
         .width(px(160.));
-        let demo = self.demo.clone();
         let footer_right: AnyElement = if self.queue.is_empty() {
             Button::new("add-done")
                 .outline()
                 .size(ButtonSize::Md)
                 .label("Done")
-                .on_click(move |_, _, cx| {
-                    let _ = demo.update(cx, |demo, cx| demo.close_modal(cx));
-                })
+                .on_click(|_, window, cx| moonglass::dialog::close(window, cx))
                 .into_any_element()
         } else {
             h_flex()

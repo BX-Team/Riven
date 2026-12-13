@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Context, FontWeight, Hsla, IntoElement, ParentElement as _, SharedString,
-    Styled as _, div, px, relative, rgb,
+    Styled as _, Window, div, px, relative, rgb,
 };
 use rust_i18n::t;
 
@@ -226,7 +226,7 @@ impl SettingsView {
     }
 
     /// Asks before clearing the cache or old logs, then clears them.
-    fn confirm_clear(&self, folder: Folder, cx: &mut Context<Self>) {
+    fn confirm_clear(&self, folder: Folder, window: &mut Window, cx: &mut Context<Self>) {
         let (title, body) = match folder {
             Folder::Cache => (
                 t!("confirm.clear_cache_title"),
@@ -248,6 +248,7 @@ impl SettingsView {
                     _ => this.clear_logs(cx),
                 });
             },
+            window,
             cx,
         );
     }
@@ -417,9 +418,10 @@ impl SettingsView {
                                     .outline()
                                     .size(ButtonSize::Xs)
                                     .label(t!("folders.clear"))
-                                    .on_click(move |_, _, cx| {
-                                        let _ = view
-                                            .update(cx, |this, cx| this.confirm_clear(folder, cx));
+                                    .on_click(move |_, window, cx| {
+                                        let _ = view.update(cx, |this, cx| {
+                                            this.confirm_clear(folder, window, cx)
+                                        });
                                     }),
                             )
                         }),
@@ -432,7 +434,7 @@ impl SettingsView {
             Some(t!("folders.sweep_hint").into()),
             Button::new("sweep-store")
                 .label(t!("folders.sweep_unused"))
-                .on_click(move |_, _, cx| {
+                .on_click(move |_, window, cx| {
                     let view = view.clone();
                     dialog::confirm(
                         t!("confirm.sweep_store_title"),
@@ -441,6 +443,7 @@ impl SettingsView {
                         move |_, cx| {
                             let _ = view.update(cx, |this, cx| this.sweep_store(cx));
                         },
+                        window,
                         cx,
                     );
                 }),

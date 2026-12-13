@@ -2,9 +2,8 @@ use std::path::{Path, PathBuf};
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, img, px,
-    relative,
+    App, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, div, img, px, relative,
 };
 use moonglass::theme::ActiveTheme as _;
 use moonglass::toast::ToastKind;
@@ -55,9 +54,11 @@ pub struct SkinDialog {
     error: Option<SharedString>,
 }
 
-pub fn open_skin(account: Account, cx: &mut App) {
-    let view = cx.new(|cx| SkinDialog::new(account, cx));
-    open(view.into(), 560., cx);
+pub fn open_skin(account: Account, window: &mut Window, cx: &mut App) {
+    let title = t!("skin.title", name = account.name.clone());
+    open(title, 560., window, cx, |_, cx| {
+        SkinDialog::new(account, cx)
+    });
 }
 
 /// `<data>/riven/skins/<sha256>.png`: every skin the player picked or wore, so they can go back to it.
@@ -541,7 +542,7 @@ impl Render for SkinDialog {
                 .primary()
                 .size(ButtonSize::Md)
                 .label(t!("bxid.sign_in"))
-                .on_click(|_, _, cx| bxid::open_sign_in(None, cx));
+                .on_click(|_, window, cx| bxid::open_sign_in(None, window, cx));
             return dialog_shell(title, description, body, vec![cancel(), sign_in], cx);
         }
         if self.target == Target::Nick && !self.holds(cx) {
@@ -645,7 +646,7 @@ fn cancel() -> Button {
         .outline()
         .size(ButtonSize::Md)
         .label(t!("common.cancel"))
-        .on_click(|_, _, cx| leave(None, cx))
+        .on_click(|_, window, cx| moonglass::dialog::close(window, cx))
 }
 
 fn caption(text: SharedString, cx: &App) -> gpui::Div {

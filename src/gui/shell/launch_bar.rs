@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Anchor, Animation, AnimationExt as _, AnyElement, App, AppContext as _, Context, Entity,
+    Anchor, Animation, AnimationExt as _, AnyElement, App, Context, Entity,
     InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, div, ease_in_out, px, relative,
 };
@@ -26,10 +26,8 @@ use crate::gui::play::panel;
 use crate::gui::play::pill;
 use crate::gui::widgets::dialog;
 use crate::gui::widgets::tiles;
-use moonglass::theme::ActiveTheme as _;
-use moonglass::{
-    self, Button, ButtonSize, IconName, UiText as _, W_SEMIBOLD, h_flex, icon, v_flex,
-};
+use moonglass::theme::{ActiveTheme as _, radius};
+use moonglass::{self, Button, ButtonSize, IconName, W_SEMIBOLD, h_flex, icon, v_flex};
 
 pub fn selected_account(st: &AppState) -> Option<Account> {
     st.settings
@@ -57,14 +55,15 @@ pub fn launch(id: &str, quick_play: Option<QuickPlay>, window: &mut Window, cx: 
     let name = st
         .instance(id)
         .map_or_else(|| id.to_owned(), |i| i.name.clone());
-    let prompt = cx.new(|_| UpdatePrompt {
-        id: id.to_owned(),
+    let title = t!("launch.update_title", version = version);
+    let id = id.to_owned();
+    dialog::open(title, 420., window, cx, |_, _| UpdatePrompt {
+        id,
         name,
         version,
         account,
         quick_play,
     });
-    dialog::open(prompt.into(), 420., cx);
 }
 
 /// Before a launch: update the pack to the release found, or play the installed one.
@@ -84,9 +83,9 @@ impl Render for UpdatePrompt {
                 self.account.clone(),
                 self.quick_play.clone(),
             );
-            move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
+            move |_: &gpui::ClickEvent, window: &mut Window, cx: &mut App| {
+                moonglass::dialog::close(window, cx);
                 AppState::global(cx).update(cx, |s, cx| {
-                    s.close_modal(cx);
                     let (account, quick_play) = (account.clone(), quick_play.clone());
                     if update {
                         s.update_and_play(&id, account, quick_play, cx);
@@ -238,7 +237,6 @@ pub fn progress_card(id: &str, window: &mut Window, cx: &mut App) -> Option<AnyE
                 h_flex()
                     .gap(px(10.))
                     .child(moonglass::motion::spinner(
-                        "install-card-spinner",
                         icon(IconName::Loader, c.accent).size(px(16.)),
                         cx,
                     ))
@@ -333,8 +331,8 @@ fn status(
                         .ghost()
                         .size(ButtonSize::Xs)
                         .label(t!("changes.open"))
-                        .on_click(move |_, _, cx| {
-                            super::changes::open(version.clone(), changes.clone(), cx)
+                        .on_click(move |_, window, cx| {
+                            super::changes::open(version.clone(), changes.clone(), window, cx)
                         }),
                 )
             })
@@ -429,7 +427,6 @@ fn play_button(
             .size(ButtonSize::Lg)
             .disabled(true)
             .child(moonglass::motion::spinner(
-                "play-spinner",
                 icon(IconName::Loader, c.on_accent),
                 cx,
             ))
@@ -440,13 +437,14 @@ fn play_button(
             .size(ButtonSize::Lg)
             .icon(IconName::Stop)
             .label(t!("launch.stop"))
-            .on_click(move |_, _, cx| {
+            .on_click(move |_, window, cx| {
                 let (state, id) = (state.clone(), id.clone());
                 dialog::confirm(
                     t!("confirm.stop_title"),
                     t!("confirm.stop_body"),
                     t!("launch.stop"),
                     move |_, cx| state.update(cx, |s, cx| s.stop(&id, cx)),
+                    window,
                     cx,
                 );
             })
@@ -661,15 +659,16 @@ fn account_button(
         )
         .child(div().child(name))
         .child(icon(IconName::ChevronUp, c.muted).size(px(12.)));
-    Popover::new("accounts")
-        .anchor(Anchor::BottomRight)
-        .offset(px(10.))
-        .trigger(trigger)
-        .content(move |_, window, cx| {
-            let popover = cx.entity();
-            let panel = accounts_panel(&state, popover, window, cx);
-            moonglass::motion::enter("accounts-in", panel, 10., window, cx)
-        })
+    moonglass::Popover::new("accounts", trigger, move |popover, window, cx| {
+        accounts_panel(&state, popover.clone(), window, cx)
+    })
+    .anchor(Anchor::BottomRight)
+    .offset(px(10.))
+    .w(px(380.))
+    .p_0()
+    .rounded(radius::XL)
+    .overflow_hidden()
+    .bg(c.row)
 }
 
 fn accounts_panel(
@@ -684,15 +683,6 @@ fn accounts_panel(
     let accounts = st.accounts.accounts.clone();
     let close = popover.clone();
     v_flex()
-        .ui_text(cx)
-        .w(px(380.))
-        .rounded(px(12.))
-        .border_1()
-        .border_color(c.border)
-        .bg(c.row)
-        .text_color(c.text)
-        .overflow_hidden()
-        .shadow(dialog::popup_shadow(cx))
         .child(
             h_flex()
                 .px(px(16.))
@@ -813,7 +803,7 @@ fn accounts_panel(
                                 .on_click(move |_, window, cx| {
                                     cx.stop_propagation();
                                     dismiss.update(cx, |p, cx| p.dismiss(window, cx));
-                                    skin::open_skin(account.clone(), cx);
+                                    skin::open_skin(account.clone(), window, cx);
                                 })
                         })
                         .map(|r| {
@@ -832,6 +822,7 @@ fn accounts_panel(
                                             accounts::confirm_remove_account(
                                                 remove_id.clone(),
                                                 remove_name.clone(),
+                                                window,
                                                 cx,
                                             );
                                         }),
@@ -858,7 +849,7 @@ fn accounts_panel(
                             let popover = popover.clone();
                             move |_, window, cx| {
                                 popover.update(cx, |p, cx| p.dismiss(window, cx));
-                                microsoft::open_add_microsoft(cx)
+                                microsoft::open_add_microsoft(window, cx)
                             }
                         }),
                 )

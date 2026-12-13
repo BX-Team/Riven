@@ -10,14 +10,14 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{Animation, AnimationExt as _, canvas};
+use gpui_base::ValueMapping;
 use gpui_base::input::{InputState, TextareaState};
 use gpui_base::slider::SliderState;
-use gpui_base::{Slider, SliderIndicator, SliderTrack, ValueMapping};
 use moonglass::theme::{self, ActiveTheme as _, ThemeMode};
 use moonglass::toast::ToastKind;
 use moonglass::{
-    Button, ButtonSize, ContainScroll as _, Dropdown, IconName, MenuItem, Switch, Tabs, TextArea,
-    TextField, W_SEMIBOLD, caption, h_flex, icon, motion, nav_row, v_flex,
+    Button, ButtonSize, ContainScroll as _, Dropdown, IconName, MenuItem, Slider, Switch, Tabs,
+    TextArea, TextField, W_SEMIBOLD, caption, h_flex, icon, motion, nav_row, v_flex,
 };
 
 use crate::common::assets;
@@ -1367,12 +1367,9 @@ impl Demo {
         ]
     }
 
-    fn memory_card(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn memory_card(&self, cx: &mut Context<Self>) -> AnyElement {
         let c = cx.theme().colors;
         let max = self.prefs.memory_max(cx);
-        let share = |mb: f32| relative(position(mb));
-        // The value moves in steps; the fill glides between them.
-        let shown = motion::glide("settings-memory-fill", max as f32, window, cx);
         let strong = |text: String| {
             div()
                 .text_color(c.text)
@@ -1380,37 +1377,7 @@ impl Demo {
                 .child(text)
         };
         let memory = &self.prefs.memory;
-        let bar = Slider::new(memory)
-            .w_full()
-            .accessibility_label("Maximum")
-            .child(
-                SliderTrack::new(memory)
-                    .w_full()
-                    .h(px(30.))
-                    .cursor_ew_resize()
-                    .child(
-                        SliderIndicator::new(memory)
-                            .relative()
-                            .size_full()
-                            .rounded(px(8.))
-                            .border_1()
-                            .border_color(edge(cx))
-                            .bg(c.panel)
-                            .overflow_hidden()
-                            .child(
-                                div()
-                                    .absolute()
-                                    .left_0()
-                                    .top_0()
-                                    .bottom_0()
-                                    .w(share(shown))
-                                    .rounded_l(px(7.))
-                                    .bg(c.accent.opacity(0.22))
-                                    .border_r_2()
-                                    .border_color(c.accent),
-                            ),
-                    ),
-            );
+        let bar = Slider::new(memory).accessible("Maximum");
         panel(cx)
             .flex()
             .flex_col()
@@ -1919,7 +1886,7 @@ impl Demo {
 
     fn game(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         vec![
-            self.mark("memory", self.memory_card(window, cx), cx),
+            self.mark("memory", self.memory_card(cx), cx),
             self.mark("java", self.java_card(cx), cx),
             self.mark("window", self.window_card(window, cx), cx),
             self.mark("launch", self.launch_card(cx), cx),

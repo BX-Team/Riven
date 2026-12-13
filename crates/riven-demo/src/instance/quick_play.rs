@@ -3,13 +3,12 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use gpui_base::PopoverState;
-use moonglass::theme::ActiveTheme as _;
+use moonglass::theme::{ActiveTheme as _, Elevation};
 use moonglass::{IconName, UiText as _, h_flex, icon, motion, v_flex};
 
 use crate::data::INSTANCES;
 use crate::instance::WORLDS_TAB;
 use crate::shell::app::Demo;
-use crate::shell::app::popup_shadow;
 
 /// The made-up multiplayer list every demo instance shows.
 pub(crate) const SERVERS: &[(&str, &str)] = &[
@@ -141,7 +140,7 @@ pub(crate) fn quick_menu(
         .border_1()
         .border_color(c.border)
         .bg(c.panel)
-        .shadow(popup_shadow(cx))
+        .shadow(cx.theme().shadow(Elevation::Popover))
         .children(rows)
         .child(div().my(px(4.)).mx(px(4.)).h(px(1.)).bg(c.border))
         .child(all)

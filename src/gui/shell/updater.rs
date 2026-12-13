@@ -1,8 +1,8 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, AppContext as _, Context, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Subscription, Window, div, px, relative,
+    AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px,
+    relative,
 };
 use riven_launch::update::{self, Edition, Install, Release};
 use rust_i18n::t;
@@ -175,14 +175,14 @@ pub fn title_button(cx: &App) -> Option<AnyElement> {
             .icon(IconName::ArrowDown)
             .label(label)
             .tooltip(t!("update.available_title", version = release.version))
-            .on_click(|_, _, cx| open(cx))
+            .on_click(|_, window, cx| open(window, cx))
             .into_any_element(),
     )
 }
 
-pub fn open(cx: &mut App) {
-    let view = cx.new(UpdateDialog::new);
-    dialog::open(view.into(), 520., cx);
+pub fn open(window: &mut Window, cx: &mut App) {
+    let title = t!("update.button");
+    dialog::open(title, 520., window, cx, |_, cx| UpdateDialog::new(cx));
 }
 
 /// The new version's notes and the button that installs it.
@@ -260,7 +260,7 @@ impl Render for UpdateDialog {
             ),
             Update::Failed { error, .. } => Some(
                 div()
-                    .text_color(moonglass::theme::danger())
+                    .text_color(cx.theme().colors.danger)
                     .line_height(relative(1.5))
                     .child(t!("update.failed", error = error).to_string())
                     .into_any_element(),
@@ -332,7 +332,7 @@ fn close_button(label: impl Into<SharedString>) -> Button {
         .outline()
         .size(ButtonSize::Md)
         .label(label)
-        .on_click(|_, _, cx| AppState::global(cx).update(cx, |s, cx| s.close_modal(cx)))
+        .on_click(|_, window, cx| moonglass::dialog::close(window, cx))
 }
 
 /// Release notes without their "Downloads" section: the file table is for the website.
@@ -355,10 +355,10 @@ fn changelog(notes: &str) -> String {
 }
 
 /// Shows the dialog for a known update, else looks for one.
-pub fn check_or_open(cx: &mut App) {
+pub fn check_or_open(window: &mut Window, cx: &mut App) {
     let state = AppState::global(cx);
     if state.read(cx).update.release().is_some() {
-        open(cx);
+        open(window, cx);
     } else {
         state.update(cx, |s, cx| s.check_update(true, cx));
     }
@@ -457,9 +457,9 @@ impl Render for NotesDialog {
     }
 }
 
-pub fn open_notes(cx: &mut App) {
-    let view = cx.new(NotesDialog::new);
-    dialog::open(view.into(), 560., cx);
+pub fn open_notes(window: &mut Window, cx: &mut App) {
+    let title = t!("update.whats_new", version = update::CURRENT);
+    dialog::open(title, 560., window, cx, |_, cx| NotesDialog::new(cx));
 }
 
 #[cfg(test)]

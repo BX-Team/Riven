@@ -557,7 +557,7 @@ impl InstanceSettings {
     /// Deleting sits apart at the bottom of the side bar, away from everyday settings.
     fn render_delete(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let c = cx.theme().colors;
-        let danger = moonglass::theme::danger();
+        let danger = cx.theme().colors.danger;
         let busy = self.busy(cx);
         let (id, name) = (self.id.clone(), self.instance.name.clone());
         crate::gui::shell::app::nav_row("instance-delete", false, window, cx)
@@ -570,7 +570,9 @@ impl InstanceSettings {
                     row.tooltip(moonglass::tooltip(t!("instance.delete_running").into()))
                 } else {
                     row.hover(move |s| s.bg(danger.opacity(0.12)))
-                        .on_click(move |_, _, cx| confirm_delete(id.clone(), name.clone(), cx))
+                        .on_click(move |_, window, cx| {
+                            confirm_delete(id.clone(), name.clone(), window, cx)
+                        })
                 }
             })
             .into_any_element()
@@ -608,15 +610,13 @@ impl InstanceSettings {
                     .ghost()
                     .icon(IconName::Close)
                     .tooltip(t!("common.close"))
-                    .on_click(|_, _, cx| {
-                        AppState::global(cx).update(cx, |s, cx| s.close_modal(cx))
-                    }),
+                    .on_click(|_, window, cx| moonglass::dialog::close(window, cx)),
             )
             .into_any_element()
     }
 }
 
-pub fn confirm_delete(id: String, name: String, cx: &mut App) {
+pub fn confirm_delete(id: String, name: String, window: &mut Window, cx: &mut App) {
     dialog::confirm(
         t!("confirm.delete_instance_title", name = name),
         t!("confirm.delete_instance_body"),
@@ -625,6 +625,7 @@ pub fn confirm_delete(id: String, name: String, cx: &mut App) {
             let id = id.clone();
             AppState::global(cx).update(cx, |s, cx| s.delete_instance(&id, cx));
         },
+        window,
         cx,
     );
 }
@@ -676,12 +677,15 @@ pub fn open(id: String, pack: bool, window: &mut Window, cx: &mut App) {
     let Some(store) = AppState::global(cx).read(cx).store.clone() else {
         return;
     };
-    let view = cx.new(|cx| {
+    let name = AppState::global(cx)
+        .read(cx)
+        .instance(&id)
+        .map_or_else(|| id.clone(), |i| i.name.clone());
+    dialog::open(name, WIDTH, window, cx, |window, cx| {
         let mut view = InstanceSettings::new(id, store, window, cx);
         if pack && view.pack.is_some() {
             view.show(Page::Pack, cx);
         }
         view
     });
-    dialog::open(view.into(), WIDTH, cx);
 }

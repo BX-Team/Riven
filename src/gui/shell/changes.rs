@@ -1,21 +1,22 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, AppContext as _, Context, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
-    div, px, relative,
+    AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px, relative,
 };
 use riven_format::Changes;
 use rust_i18n::t;
 
-use crate::gui::common::state::AppState;
 use crate::gui::widgets::dialog;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, v_flex};
 
 /// "What's new": the author's notes and the content an update to `version` changed.
-pub fn open(version: String, changes: Changes, cx: &mut App) {
-    let view = cx.new(|_| ChangesDialog { version, changes });
-    dialog::open(view.into(), 520., cx);
+pub fn open(version: String, changes: Changes, window: &mut Window, cx: &mut App) {
+    let title = t!("changes.title", version = version);
+    dialog::open(title, 520., window, cx, |_, _| ChangesDialog {
+        version,
+        changes,
+    });
 }
 
 struct ChangesDialog {
@@ -94,7 +95,7 @@ impl Render for ChangesDialog {
             .outline()
             .size(ButtonSize::Md)
             .label(t!("common.close"))
-            .on_click(|_, _, cx| AppState::global(cx).update(cx, |s, cx| s.close_modal(cx)));
+            .on_click(|_, window, cx| moonglass::dialog::close(window, cx));
         dialog::dialog_shell(
             t!("changes.title", version = self.version),
             t!("changes.from", version = ch.from),

@@ -1,9 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use gpui::{
-    AnyElement, App, AppContext as _, Context, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
-    div, px, relative,
+    AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px, relative,
 };
 use riven_launch::instances::crash::{
     Cause, Dependency, Diagnosis, Native, Ticking, TickingKind, Vendor,
@@ -110,9 +109,12 @@ fn vendor_name(vendor: Vendor) -> &'static str {
     }
 }
 
-pub fn open(id: String, diagnosis: Diagnosis, cx: &mut App) {
-    let view = cx.new(|_| CrashDialog { id, diagnosis });
-    dialog::open(view.into(), 620., cx);
+pub fn open(id: String, diagnosis: Diagnosis, window: &mut Window, cx: &mut App) {
+    let title = summary(&diagnosis.cause);
+    dialog::open(title, 620., window, cx, |_, _| CrashDialog {
+        id,
+        diagnosis,
+    });
 }
 
 struct CrashDialog {
@@ -189,7 +191,7 @@ fn disableable(id: &str, file: &Path, cx: &App) -> bool {
     file.is_file() && riven_launch::instances::own::editable(instance, &store.game_dir(id))
 }
 
-fn disable(id: &str, file: &Path, name: &str, cx: &mut App) {
+fn disable(id: &str, file: &Path, name: &str, window: &mut Window, cx: &mut App) {
     let state = AppState::global(cx);
     let (instance, store) = {
         let s = state.read(cx);
@@ -203,7 +205,7 @@ fn disable(id: &str, file: &Path, name: &str, cx: &mut App) {
         Ok(()) => {
             *s.revisions.entry(id.to_owned()).or_default() += 1;
             moonglass::toast::show(ToastKind::Success, t!("crash.disabled", name = name), cx);
-            s.close_modal(cx);
+            moonglass::dialog::close(window, cx);
         }
         Err(e) => moonglass::toast::show(ToastKind::Error, e.to_string(), cx),
     });
@@ -243,7 +245,7 @@ impl Render for CrashDialog {
                 .outline()
                 .size(ButtonSize::Md)
                 .label(t!("common.close"))
-                .on_click(|_, _, cx| AppState::global(cx).update(cx, |s, cx| s.close_modal(cx))),
+                .on_click(|_, window, cx| moonglass::dialog::close(window, cx)),
         ];
         if let Some(culprit) = cause.culprit()
             && let Some(file) = culprit.file.clone()
@@ -255,7 +257,7 @@ impl Render for CrashDialog {
                         .outline()
                         .size(ButtonSize::Md)
                         .label(t!("crash.disable_mod"))
-                        .on_click(move |_, _, cx| disable(&id, &file, &name, cx)),
+                        .on_click(move |_, window, cx| disable(&id, &file, &name, window, cx)),
                 );
             }
             buttons.push(
@@ -336,7 +338,7 @@ fn details_button(id: &str, diagnosis: &Diagnosis, size: ButtonSize) -> Button {
         .ghost()
         .size(size)
         .label(t!("crash.details"))
-        .on_click(move |_, _, cx| open(id.clone(), shown.clone(), cx))
+        .on_click(move |_, window, cx| open(id.clone(), shown.clone(), window, cx))
 }
 
 /// Whether a log file is one the analysis reads: a crash report or a JVM crash log.

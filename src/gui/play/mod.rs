@@ -3,7 +3,7 @@ pub mod panel;
 pub mod people;
 pub mod pill;
 
-use gpui::{App, AppContext as _, Context, Entity, Global, SharedString, Subscription};
+use gpui::{App, AppContext as _, Context, Entity, Global, SharedString, Subscription, Window};
 use moonglass::toast::ToastKind;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -1027,7 +1027,7 @@ pub fn friend_user(st: &PlayState, id: &str) -> Option<PlayUser> {
         .map(|f| f.user.clone())
 }
 
-pub fn confirm_kick(id: String, name: String, cx: &mut App) {
+pub fn confirm_kick(id: String, name: String, window: &mut Window, cx: &mut App) {
     dialog::confirm(
         t!("friends.kick_title", name = name),
         t!("friends.kick_body"),
@@ -1036,11 +1036,12 @@ pub fn confirm_kick(id: String, name: String, cx: &mut App) {
             let id = id.clone();
             PlayState::global(cx).update(cx, |s, cx| s.kick(id, cx));
         },
+        window,
         cx,
     )
 }
 
-pub fn confirm_remove(id: String, name: String, cx: &mut App) {
+pub fn confirm_remove(id: String, name: String, window: &mut Window, cx: &mut App) {
     dialog::confirm(
         t!("friends.remove_title", name = name),
         t!("friends.remove_body"),
@@ -1049,6 +1050,7 @@ pub fn confirm_remove(id: String, name: String, cx: &mut App) {
             let id = id.clone();
             PlayState::global(cx).update(cx, |s, cx| s.remove(id, cx));
         },
+        window,
         cx,
     )
 }

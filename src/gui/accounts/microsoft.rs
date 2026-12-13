@@ -1,6 +1,5 @@
 use gpui::{
-    App, AppContext as _, Context, IntoElement, ParentElement as _, Render, SharedString,
-    Styled as _, Window, px,
+    App, Context, IntoElement, ParentElement as _, Render, SharedString, Styled as _, Window, px,
 };
 use rust_i18n::t;
 
@@ -153,7 +152,6 @@ impl Render for AddMicrosoft {
                 .gap(px(10.))
                 .text_color(c.muted)
                 .child(moonglass::motion::spinner(
-                    "ms-wait",
                     moonglass::icon(moonglass::IconName::Loader, c.muted),
                     cx,
                 ))
@@ -176,7 +174,6 @@ impl Render for AddMicrosoft {
                             .gap(px(10.))
                             .text_color(c.muted)
                             .child(moonglass::motion::spinner(
-                                "ms-wait",
                                 moonglass::icon(moonglass::IconName::Loader, c.muted),
                                 cx,
                             ))
@@ -207,11 +204,11 @@ impl Render for AddMicrosoft {
     }
 }
 
-pub fn open_add_microsoft(cx: &mut App) {
-    open_add_microsoft_then(None, cx);
+pub fn open_add_microsoft(window: &mut Window, cx: &mut App) {
+    open_add_microsoft_then(None, window, cx);
 }
 
-pub fn open_add_microsoft_then(back: Option<Back>, cx: &mut App) {
-    let form = cx.new(|cx| AddMicrosoft::new(back, cx));
-    open(form.into(), 420., cx);
+pub fn open_add_microsoft_then(back: Option<Back>, window: &mut Window, cx: &mut App) {
+    let title = t!("accounts.add_microsoft");
+    open(title, 420., window, cx, |_, cx| AddMicrosoft::new(back, cx));
 }

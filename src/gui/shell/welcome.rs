@@ -142,9 +142,9 @@ impl Welcome {
         cx.notify();
     }
 
-    fn finish(cx: &mut App) {
+    fn finish(window: &mut Window, cx: &mut App) {
         write(cx, |s| s.onboarded = true);
-        AppState::global(cx).update(cx, |s, cx| s.close_modal(cx));
+        moonglass::dialog::close(window, cx);
     }
 
     fn look_summary(cx: &App) -> String {
@@ -479,11 +479,11 @@ impl Welcome {
             .into_any_element()
     }
 
-    fn render_java(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn render_java(&self, _window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         v_flex()
             .gap(px(18.))
             .child(self.java_card(cx))
-            .child(self.memory_card(window, cx))
+            .child(self.memory_card(cx))
             .into_any_element()
     }
 
@@ -525,8 +525,8 @@ impl Welcome {
             .into_any_element()
     }
 
-    fn memory_card(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        memory_card("welcome-memory", &self.memory, self.memory_max, window, cx)
+    fn memory_card(&self, cx: &mut Context<Self>) -> AnyElement {
+        memory_card(&self.memory, self.memory_max, cx)
     }
 
     fn start_microsoft(&mut self, cx: &mut Context<Self>) {
@@ -1051,7 +1051,7 @@ impl Welcome {
         let next = if last {
             Button::new("welcome-close")
                 .label(t!("common.close"))
-                .on_click(|_, _, cx| Self::finish(cx))
+                .on_click(|_, window, cx| Self::finish(window, cx))
         } else {
             Button::new("welcome-next")
                 .label(t!("welcome.next"))
@@ -1298,10 +1298,10 @@ impl Render for Welcome {
 }
 
 /// Shows the setup on a launcher that has not finished it yet.
-pub fn open_if_new(cx: &mut App) {
+pub fn open_if_new(window: &mut Window, cx: &mut App) {
     if prefs(cx).onboarded {
         return;
     }
-    let view = cx.new(Welcome::new);
-    crate::gui::widgets::dialog::open(view.into(), WIDTH, cx);
+    let title = t!("welcome.title");
+    crate::gui::widgets::dialog::open(title, WIDTH, window, cx, |_, cx| Welcome::new(cx));
 }

@@ -233,7 +233,7 @@ pub(super) fn updates(cx: &App) -> AnyElement {
                         .child({
                             let refresh = icon(IconName::Refresh, tile.1).size(px(18.));
                             if checking {
-                                moonglass::motion::spinner("update-check", refresh, cx)
+                                moonglass::motion::spinner(refresh, cx)
                             } else {
                                 refresh.into_any_element()
                             }
@@ -271,7 +271,7 @@ pub(super) fn updates(cx: &App) -> AnyElement {
                                 .child(link(
                                     "whats-new",
                                     t!("update.whats_new", version = version),
-                                    |_, cx| updater::open_notes(cx),
+                                    updater::open_notes,
                                     cx,
                                 ))
                                 .child(checkbox(
@@ -287,7 +287,7 @@ pub(super) fn updates(cx: &App) -> AnyElement {
                     Button::new("check-update")
                         .label(button)
                         .disabled(busy)
-                        .on_click(|_, _, cx| updater::check_or_open(cx)),
+                        .on_click(|_, window, cx| updater::check_or_open(window, cx)),
                 ),
         )
         .into_any_element()

@@ -26,7 +26,7 @@ use tokio::sync::mpsc;
 use super::mods;
 use crate::gui::common::meta::game_meta;
 use crate::gui::common::runtime;
-use crate::gui::common::state::{AppState, Route};
+use crate::gui::common::state::{AppState, Route, in_main_window};
 use crate::gui::shell::app::nav_row;
 use crate::gui::widgets::dialog;
 use import::preview;
@@ -514,9 +514,9 @@ impl NewInstance {
         state.update(cx, |s, cx| {
             s.reload_instances(cx);
             s.navigate(Route::Instance(id.clone()), cx);
-            s.close_modal(cx);
             s.install_pack(&id, request, cx);
         });
+        in_main_window(cx, moonglass::dialog::close);
     }
 
     /// Shows what an empty name field becomes: the made-up name, the pack's own, the instance's.
@@ -702,9 +702,7 @@ impl NewInstance {
                     .ghost()
                     .icon(IconName::Close)
                     .tooltip(t!("common.close"))
-                    .on_click(|_, _, cx| {
-                        AppState::global(cx).update(cx, |s, cx| s.close_modal(cx))
-                    }),
+                    .on_click(|_, window, cx| moonglass::dialog::close(window, cx)),
             )
             .into_any_element()
     }
@@ -717,7 +715,6 @@ impl NewInstance {
                 .min_w_0()
                 .text_color(c.muted)
                 .child(motion::spinner(
-                    "new-instance-busy",
                     icon(IconName::Loader, c.muted).size(px(14.)),
                     cx,
                 ))
@@ -741,7 +738,7 @@ impl NewInstance {
                 .outline()
                 .size(ButtonSize::Md)
                 .label(t!("common.cancel"))
-                .on_click(|_, _, cx| AppState::global(cx).update(cx, |s, cx| s.close_modal(cx))),
+                .on_click(|_, window, cx| moonglass::dialog::close(window, cx)),
         };
         h_flex()
             .flex_none()
@@ -884,30 +881,29 @@ pub fn open(window: &mut Window, cx: &mut App) {
 }
 
 pub fn open_mode(mode: Mode, window: &mut Window, cx: &mut App) {
-    let form = cx.new(|cx| NewInstance::new(mode, window, cx));
-    dialog::open(form.into(), WIDTH, cx);
+    dialog::open(t!("new_instance.title"), WIDTH, window, cx, |window, cx| {
+        NewInstance::new(mode, window, cx)
+    });
 }
 
 /// Opens the dialog on a pack link, as from a `riven://install` link.
 pub fn open_link(link: &str, window: &mut Window, cx: &mut App) {
     let link = link.to_owned();
-    let form = cx.new(|cx| {
+    dialog::open(t!("new_instance.title"), WIDTH, window, cx, |window, cx| {
         let mut form = NewInstance::new(Mode::Import, window, cx);
         form.link
             .update(cx, |s, cx| s.set_value(link.clone(), window, cx));
         form.check_link(cx);
         form
     });
-    dialog::open(form.into(), WIDTH, cx);
 }
 
 /// Opens the dialog on a pack file, as when one is dropped on the window.
 pub fn open_file(path: &Path, window: &mut Window, cx: &mut App) {
     let path = path.to_owned();
-    let form = cx.new(|cx| {
+    dialog::open(t!("new_instance.title"), WIDTH, window, cx, |window, cx| {
         let mut form = NewInstance::new(Mode::Import, window, cx);
         form.open_file(path, cx);
         form
     });
-    dialog::open(form.into(), WIDTH, cx);
 }

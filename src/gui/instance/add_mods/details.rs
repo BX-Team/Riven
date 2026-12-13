@@ -257,7 +257,6 @@ impl Render for Details {
                         .gap(px(8.))
                         .text_color(c.muted)
                         .child(motion::spinner(
-                            "page-spinner",
                             icon(IconName::Loader, c.muted).size(px(14.)),
                             cx,
                         ))

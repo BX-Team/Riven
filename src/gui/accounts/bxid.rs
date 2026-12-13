@@ -1,7 +1,6 @@
 use gpui::{
-    AnyElement, App, AppContext as _, Context, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
-    div, px, relative,
+    AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px, relative,
 };
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, IconName, W_SEMIBOLD, h_flex, v_flex};
@@ -51,7 +50,7 @@ pub fn accounts_card(cx: &App) -> AnyElement {
                             .primary()
                             .label(t!("bxid.sign_in"))
                             .disabled(play.status == Status::Checking)
-                            .on_click(|_, _, cx| open_sign_in(None, cx)),
+                            .on_click(|_, window, cx| open_sign_in(None, window, cx)),
                     ),
             )
             .into_any_element();
@@ -193,7 +192,6 @@ impl Render for SignIn {
                 .gap(px(10.))
                 .text_color(c.muted)
                 .child(moonglass::motion::spinner(
-                    "bxid-wait",
                     moonglass::icon(IconName::Loader, c.muted),
                     cx,
                 ))
@@ -239,7 +237,8 @@ impl Render for SignIn {
     }
 }
 
-pub fn open_sign_in(back: Option<Back>, cx: &mut App) {
-    let form = cx.new(|cx| SignIn::new(back, cx));
-    dialog::open(form.into(), 420., cx);
+pub fn open_sign_in(back: Option<Back>, window: &mut Window, cx: &mut App) {
+    dialog::open(t!("bxid.sign_in"), 420., window, cx, |_, cx| {
+        SignIn::new(back, cx)
+    });
 }

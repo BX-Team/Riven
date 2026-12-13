@@ -11,6 +11,7 @@ use tokio::sync::mpsc;
 
 use super::runtime;
 use super::state::AppState;
+use super::state::in_main_window;
 use crate::gui::widgets::dialog;
 use moonglass::toast::ToastKind;
 
@@ -258,26 +259,29 @@ impl AppState {
             .instance(id)
             .map_or_else(|| id.to_owned(), |i| i.name.clone());
         let id = id.to_owned();
-        dialog::confirm(
-            rust_i18n::t!("trust.changed_title"),
-            rust_i18n::t!("trust.changed_body", name = name),
-            rust_i18n::t!("trust.accept"),
-            move |_, cx| {
-                let forgotten = riven_sync::trust::forget(&url);
-                AppState::global(cx).update(cx, |s, cx| match forgotten {
-                    Err(e) => moonglass::toast::show(ToastKind::Error, e.to_string(), cx),
-                    Ok(_) if s.sessions.get(&id).is_some_and(Session::busy) => {
-                        moonglass::toast::show(
-                            ToastKind::Info,
-                            rust_i18n::t!("trust.next_launch"),
-                            cx,
-                        )
-                    }
-                    Ok(_) => s.install_pack(&id, Request::default(), cx),
-                });
-            },
-            cx,
-        );
+        in_main_window(cx, move |window, cx| {
+            dialog::confirm(
+                rust_i18n::t!("trust.changed_title"),
+                rust_i18n::t!("trust.changed_body", name = name),
+                rust_i18n::t!("trust.accept"),
+                move |_, cx| {
+                    let forgotten = riven_sync::trust::forget(&url);
+                    AppState::global(cx).update(cx, |s, cx| match forgotten {
+                        Err(e) => moonglass::toast::show(ToastKind::Error, e.to_string(), cx),
+                        Ok(_) if s.sessions.get(&id).is_some_and(Session::busy) => {
+                            moonglass::toast::show(
+                                ToastKind::Info,
+                                rust_i18n::t!("trust.next_launch"),
+                                cx,
+                            )
+                        }
+                        Ok(_) => s.install_pack(&id, Request::default(), cx),
+                    });
+                },
+                window,
+                cx,
+            );
+        });
     }
 
     /// Stops an install or a launch that has not started the game yet.
@@ -451,17 +455,12 @@ impl AppState {
     }
 
     fn show_window(&self, visible: bool, cx: &mut Context<Self>) {
-        let Some(handle) = self.main_window else {
-            return;
-        };
-        cx.defer(move |cx| {
-            let _ = handle.update(cx, |_, window, _| {
-                if visible {
-                    window.activate_window();
-                } else {
-                    window.minimize_window();
-                }
-            });
+        in_main_window(cx, move |window, _| {
+            if visible {
+                window.activate_window();
+            } else {
+                window.minimize_window();
+            }
         });
     }
 

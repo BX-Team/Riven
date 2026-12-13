@@ -8,7 +8,7 @@ use gpui::{
     div, img, px,
 };
 use gpui_base::PopoverState;
-use moonglass::theme::ActiveTheme as _;
+use moonglass::theme::{ActiveTheme as _, Elevation};
 use moonglass::{IconName, UiText as _, h_flex, icon, motion, v_flex};
 use riven_launch::game::{self, QuickPlay};
 use riven_launch::instances::worlds::{self, Server, World};
@@ -21,7 +21,6 @@ use crate::gui::common::state::AppState;
 use crate::gui::common::time;
 use crate::gui::play::PlayState;
 use crate::gui::shell::launch_bar;
-use crate::gui::widgets::dialog;
 
 /// How many worlds and servers the menu lists; the Worlds tab has the rest.
 const SHOWN: usize = 4;
@@ -438,7 +437,7 @@ impl Render for QuickMenu {
             .border_1()
             .border_color(c.border)
             .bg(c.panel)
-            .shadow(dialog::popup_shadow(cx))
+            .shadow(cx.theme().shadow(Elevation::Popover))
             .children(rows)
             .child(div().my(px(4.)).mx(px(4.)).h(px(1.)).bg(c.border))
             .child(all)

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Context, FontWeight, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement as _, SharedString, Styled as _, div, px, relative, rgb,
+    ParentElement as _, SharedString, Styled as _, Window, div, px, relative, rgb,
 };
 use riven_launch::instances::worlds::{self, Backup};
 use rust_i18n::t;
@@ -303,7 +303,7 @@ impl InstanceSettings {
         );
     }
 
-    fn confirm_clear(&self, folder: Folder, cx: &mut Context<Self>) {
+    fn confirm_clear(&self, folder: Folder, window: &mut Window, cx: &mut Context<Self>) {
         let (title, body) = match folder {
             Folder::Logs => (
                 t!("confirm.clear_instance_logs_title"),
@@ -326,6 +326,7 @@ impl InstanceSettings {
             move |_, cx| {
                 let _ = view.update(cx, |this, cx| this.clear(folder, cx));
             },
+            window,
             cx,
         );
     }
@@ -346,7 +347,13 @@ impl InstanceSettings {
         );
     }
 
-    fn confirm_restore(&self, folder: String, backup: PathBuf, cx: &mut Context<Self>) {
+    fn confirm_restore(
+        &self,
+        folder: String,
+        backup: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let view = cx.entity().downgrade();
         dialog::confirm(
             t!("worlds.restore"),
@@ -363,6 +370,7 @@ impl InstanceSettings {
                     );
                 });
             },
+            window,
             cx,
         );
     }
@@ -510,9 +518,10 @@ impl InstanceSettings {
                                     .size(ButtonSize::Xs)
                                     .label(t!("folders.clear"))
                                     .disabled(busy || m.size == 0 && m.count.unwrap_or(0) == 0)
-                                    .on_click(move |_, _, cx| {
-                                        let _ = view
-                                            .update(cx, |this, cx| this.confirm_clear(folder, cx));
+                                    .on_click(move |_, window, cx| {
+                                        let _ = view.update(cx, |this, cx| {
+                                            this.confirm_clear(folder, window, cx)
+                                        });
                                     }),
                             )
                         },
@@ -569,10 +578,11 @@ impl InstanceSettings {
                             .size(ButtonSize::Xs)
                             .label(format!("{}…", t!("worlds.restore")))
                             .disabled(busy)
-                            .on_click(move |_, _, cx| {
+                            .on_click(move |_, window, cx| {
                                 let (folder, path) = (folder.clone(), path.clone());
-                                let _ = view
-                                    .update(cx, |this, cx| this.confirm_restore(folder, path, cx));
+                                let _ = view.update(cx, |this, cx| {
+                                    this.confirm_restore(folder, path, window, cx)
+                                });
                             }),
                     )
                     .into_any_element()

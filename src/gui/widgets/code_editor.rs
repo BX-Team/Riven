@@ -31,7 +31,7 @@ pub fn new(
     });
     let weak = editor.downgrade();
     editor.update(cx, |state, _| {
-        state.on_context_menu(Rc::new(move |_, can, position, _, cx| {
+        state.on_context_menu(Rc::new(move |_, can, position, window, cx| {
             let Some(editor) = weak.upgrade() else {
                 return;
             };
@@ -77,7 +77,7 @@ pub fn new(
                     Box::new(input::SelectAll),
                 ),
             ];
-            super::file_tree::open_menu(position, entries, cx);
+            crate::gui::widgets::menu::open(position, entries, window, cx);
         }));
     });
     editor

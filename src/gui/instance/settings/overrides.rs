@@ -193,9 +193,9 @@ impl InstanceSettings {
             .child(div().flex_none().text_size(px(12.)).child(link(
                 SharedString::from(format!("launcher-settings-{}", group as u8)),
                 t!("instance_settings.launcher_settings"),
-                |_, cx| {
+                |window, cx| {
+                    moonglass::dialog::close(window, cx);
                     AppState::global(cx).update(cx, |s, cx| {
-                        s.close_modal(cx);
                         s.open_launch_settings = true;
                         s.navigate(crate::gui::common::state::Route::Settings, cx);
                     })
@@ -334,8 +334,8 @@ impl InstanceSettings {
             .into_any_element()
     }
 
-    fn memory_body(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        launch_settings::memory_bar("instance-memory", &self.memory, self.memory_max, window, cx)
+    fn memory_body(&self, cx: &mut Context<Self>) -> AnyElement {
+        launch_settings::memory_bar(&self.memory, self.memory_max, cx)
     }
 
     fn window_body(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -476,7 +476,7 @@ impl InstanceSettings {
                             .map(|m| t!("instance_settings.java_needs", major = m).to_string()),
                         on.then(|| self.java_body(cx)),
                     ),
-                    Group::Memory => (None, on.then(|| self.memory_body(window, cx))),
+                    Group::Memory => (None, on.then(|| self.memory_body(cx))),
                     Group::JvmArgs => (
                         None,
                         on.then(|| TextArea::new(&self.jvm_args).into_any_element()),

@@ -102,7 +102,7 @@ impl ConfigsView {
             TreeEvent::Open(path) => self.open_file(path.clone(), window, cx),
             TreeEvent::Menu { node, position } => {
                 let entries = self.menu(node.as_ref(), cx);
-                file_tree::open_menu(*position, entries, cx);
+                crate::gui::widgets::menu::open(*position, entries, window, cx);
             }
         }
     }

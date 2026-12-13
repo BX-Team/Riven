@@ -1,6 +1,6 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use riven_format::{Loader, LoaderKind};
@@ -563,11 +563,9 @@ impl InstanceSettings {
                         t!("instance_settings.duplicate_hint").into(),
                         None,
                     )
-                    .on_click(move |_, _, cx: &mut App| {
-                        AppState::global(cx).update(cx, |s, cx| {
-                            s.close_modal(cx);
-                            s.duplicate_instance(&id, cx)
-                        })
+                    .on_click(move |_, window, cx| {
+                        moonglass::dialog::close(window, cx);
+                        AppState::global(cx).update(cx, |s, cx| s.duplicate_instance(&id, cx))
                     }),
                 ),
             cx,

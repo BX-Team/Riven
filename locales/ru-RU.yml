@@ -3,6 +3,9 @@ common:
   cancel: Отмена
   close: Закрыть
   stop: Остановить
+  minimize: Свернуть
+  maximize: Развернуть
+  restore: Восстановить
 editor:
   undo: Отменить
   redo: Повторить

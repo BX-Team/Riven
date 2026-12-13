@@ -9,7 +9,6 @@ use gpui::{
 };
 use gpui_base::input::{InputEvent, InputState};
 use gpui_base::slider::SliderState;
-use gpui_base::{Slider, SliderIndicator, SliderTrack};
 use riven_format::{GameWindow, JavaChoice, Settings as Prefs};
 use rust_i18n::t;
 
@@ -22,8 +21,8 @@ use crate::gui::widgets::java_picker::{self, JavaPicker};
 use crate::gui::widgets::memory_slider::{self, amount};
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{
-    self, Button, ButtonSize, ContainScroll as _, Dropdown, IconName, MenuItem, Switch, TextArea,
-    TextField, W_SEMIBOLD, h_flex, icon, motion, v_flex,
+    self, Button, ButtonSize, ContainScroll as _, Dropdown, IconName, MenuItem, Slider, Switch,
+    TextArea, TextField, W_SEMIBOLD, h_flex, icon, motion, v_flex,
 };
 
 /// The Java list shows this many rows, then scrolls inside its card.
@@ -76,19 +75,13 @@ fn scale(top: u32, mono: SharedString, cx: &App) -> impl IntoElement {
 }
 
 /// The memory bar dragged to set the most memory, its scale, and a warning past half the RAM.
-pub(crate) fn memory_bar(
-    key: &str,
-    slider: &Entity<SliderState>,
-    max: u32,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
+pub(crate) fn memory_bar(slider: &Entity<SliderState>, max: u32, cx: &App) -> AnyElement {
     let c = cx.theme().colors;
     let mono = cx.theme().mono.clone();
     let installed = riven_launch::java::total_memory_mb();
     v_flex()
         .gap(px(14.))
-        .child(memory_track(key, slider, max, window, cx))
+        .child(Slider::new(slider).accessible(t!("settings.memory_max")))
         .child(scale(memory_slider::top(slider, cx), mono, cx))
         .when(installed.is_some_and(|t| max > t / 2), |col| {
             col.child(
@@ -103,66 +96,8 @@ pub(crate) fn memory_bar(
         .into_any_element()
 }
 
-/// The bar alone: filled up to the most memory, dragged to change it.
-pub(crate) fn memory_track(
-    key: &str,
-    slider: &Entity<SliderState>,
-    max: u32,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
-    let c = cx.theme().colors;
-    let top = memory_slider::top(slider, cx);
-    let share = |mb: f32| relative(memory_slider::position(mb, top));
-    // The value moves in steps; the fill glides between them.
-    let shown = motion::glide(
-        SharedString::from(format!("{key}-fill")),
-        max as f32,
-        window,
-        cx,
-    );
-    Slider::new(slider)
-        .w_full()
-        .accessibility_label(t!("settings.memory_max").to_string())
-        .child(
-            SliderTrack::new(slider)
-                .w_full()
-                .h(px(30.))
-                .cursor_ew_resize()
-                .child(
-                    SliderIndicator::new(slider)
-                        .relative()
-                        .size_full()
-                        .rounded(px(8.))
-                        .border_1()
-                        .border_color(edge(cx))
-                        .bg(c.panel)
-                        .overflow_hidden()
-                        .child(
-                            div()
-                                .absolute()
-                                .left_0()
-                                .top_0()
-                                .bottom_0()
-                                .w(share(shown))
-                                .rounded_l(px(7.))
-                                .bg(c.accent.opacity(0.22))
-                                .border_r_2()
-                                .border_color(c.accent),
-                        ),
-                ),
-        )
-        .into_any_element()
-}
-
 /// The most memory as a big number over a bar dragged to change it, with the machine's total under it.
-pub(crate) fn memory_card(
-    key: &str,
-    slider: &Entity<SliderState>,
-    max: u32,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
+pub(crate) fn memory_card(slider: &Entity<SliderState>, max: u32, cx: &App) -> AnyElement {
     let c = cx.theme().colors;
     let installed = riven_launch::java::total_memory_mb();
     let strong = |text: String| {
@@ -215,7 +150,7 @@ pub(crate) fn memory_card(
                         }),
                 ),
         )
-        .child(memory_bar(key, slider, max, window, cx))
+        .child(memory_bar(slider, max, cx))
         .into_any_element()
 }
 
@@ -783,8 +718,8 @@ impl SettingsView {
         .detach();
     }
 
-    fn memory_card(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        memory_card("settings-memory", &self.memory, self.memory_max, window, cx)
+    fn memory_card(&self, cx: &mut Context<Self>) -> AnyElement {
+        memory_card(&self.memory, self.memory_max, cx)
     }
 
     fn java_card(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -1056,7 +991,7 @@ impl SettingsView {
 
     pub(super) fn game(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         vec![
-            self.mark("memory", self.memory_card(window, cx), cx),
+            self.mark("memory", self.memory_card(cx), cx),
             self.mark("java", self.java_card(cx), cx),
             self.mark("window", self.window_card(window, cx), cx),
             self.mark("launch", self.launch_card(cx), cx),

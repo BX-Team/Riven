@@ -4,13 +4,12 @@ use gpui::{
     IntoElement, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _,
     Styled as _, Subscription, Window, div, img, px,
 };
-use gpui_base::box_shadow;
 use gpui_base::input::{InputEvent, InputState};
 use moonglass::theme::ActiveTheme as _;
 use moonglass::toast::ToastKind;
 use moonglass::{
-    Button, ButtonSize, IconName, Modal, UiText as _, W_SEMIBOLD, caption, h_flex, icon, motion,
-    nav_row, v_flex,
+    Button, ButtonSize, IconName, UiText as _, W_SEMIBOLD, caption, h_flex, icon, motion, nav_row,
+    v_flex,
 };
 
 use crate::common::assets;
@@ -47,8 +46,6 @@ pub struct Demo {
     pub(crate) launch: Option<(usize, Phase)>,
     /// The game output of the last launch, and the instance it came from.
     pub(crate) log: Option<(usize, Vec<&'static str>)>,
-    pub(crate) modal: Option<Modal>,
-    pub(crate) modal_serial: u64,
     pub(crate) prefs: Prefs,
     _search: Subscription,
     _settings: Vec<Subscription>,
@@ -99,8 +96,6 @@ impl Demo {
                 .collect(),
             launch: None,
             log: None,
-            modal: None,
-            modal_serial: 0,
             prefs,
             _search,
             _settings,
@@ -122,11 +117,6 @@ impl Demo {
         }
         self.search
             .update(cx, |input, cx| input.set_value("", window, cx));
-        cx.notify();
-    }
-
-    pub fn close_modal(&mut self, cx: &mut Context<Self>) {
-        self.modal = None;
         cx.notify();
     }
 
@@ -311,18 +301,6 @@ impl Render for Demo {
             _ => None,
         };
         let toast_bottom = if bar.is_some() { 88. } else { 16. };
-        let view = cx.entity().downgrade();
-        let modal = self.modal.as_ref().map(|m| {
-            moonglass::modal(
-                m,
-                move |_, cx| {
-                    let _ = view.update(cx, |this, cx| this.close_modal(cx));
-                },
-                window,
-                cx,
-            )
-            .into_any_element()
-        });
         v_flex()
             .relative()
             .size_full()
@@ -331,17 +309,7 @@ impl Render for Demo {
             .child(self.render_title(cx))
             .child(div().flex_1().min_h_0().child(body))
             .children(bar)
-            .children(modal)
             .child(moonglass::toast::render(toast_bottom, window, cx))
-    }
-}
-
-/// The app's popover shadow (`src/gui/widgets/dialog.rs`): faint and short on dark themes.
-pub(crate) fn popup_shadow(cx: &App) -> Vec<gpui::BoxShadow> {
-    if cx.theme().dark {
-        vec![box_shadow(0., 4., 14., 0., gpui::hsla(0., 0., 0., 0.22))]
-    } else {
-        vec![box_shadow(0., 20., 50., 0., gpui::hsla(0., 0., 0., 0.5))]
     }
 }
 

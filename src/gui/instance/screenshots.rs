@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use gpui::{
-    AnyElement, App, AppContext as _, Context, InteractiveElement as _, IntoElement, MouseButton,
+    AnyElement, App, Context, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
     StyledImage as _, UniformListScrollHandle, WeakEntity, Window, div, img, px, uniform_list,
 };
@@ -10,11 +10,9 @@ use rust_i18n::t;
 
 use crate::gui::common::clipboard;
 use crate::gui::common::runtime;
-use crate::gui::common::state::AppState;
 use crate::gui::common::time;
 use crate::gui::shell::app;
 use crate::gui::widgets::dialog;
-use crate::gui::widgets::file_tree;
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{Button, ButtonSize, IconName, MenuEntry, h_flex, scrollbar, v_flex};
 
@@ -190,7 +188,7 @@ impl ScreenshotsView {
             })
             .icon(IconName::Copy),
             MenuEntry::Separator,
-            MenuEntry::action(t!("mods.delete"), move |_, cx| {
+            MenuEntry::action(t!("mods.delete"), move |window, cx| {
                 let (view, path) = (view.clone(), delete.clone());
                 dialog::confirm(
                     t!("screenshots.delete_title", name = name),
@@ -200,6 +198,7 @@ impl ScreenshotsView {
                         let path = path.clone();
                         let _ = view.update(cx, |this, cx| this.delete(path, cx));
                     },
+                    window,
                     cx,
                 );
             })
@@ -223,8 +222,8 @@ impl ScreenshotsView {
                 .on_click(move |_, window, cx| {
                     open_viewer(opened.clone(), view.clone(), window, cx)
                 })
-                .on_mouse_down(MouseButton::Right, move |event, _, cx| {
-                    file_tree::open_menu(event.position, entries.clone(), cx)
+                .on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                    crate::gui::widgets::menu::open(event.position, entries.clone(), window, cx)
                 })
                 .child(
                     div()
@@ -422,7 +421,7 @@ impl Render for Viewer {
                             .ghost()
                             .icon(IconName::Trash)
                             .tooltip(t!("mods.delete"))
-                            .on_click(move |_, _, cx| {
+                            .on_click(move |_, window, cx| {
                                 let (view, path) = (view.clone(), delete.clone());
                                 dialog::confirm(
                                     t!("screenshots.delete_title", name = name),
@@ -432,6 +431,7 @@ impl Render for Viewer {
                                         let path = path.clone();
                                         let _ = view.update(cx, |this, cx| this.delete(path, cx));
                                     },
+                                    window,
                                     cx,
                                 );
                             }),
@@ -440,9 +440,7 @@ impl Render for Viewer {
                         Button::new("viewer-close")
                             .size(ButtonSize::Md)
                             .label(t!("common.close"))
-                            .on_click(|_, _, cx| {
-                                AppState::global(cx).update(cx, |s, cx| s.close_modal(cx))
-                            }),
+                            .on_click(|_, window, cx| moonglass::dialog::close(window, cx)),
                     ),
             )
     }
@@ -450,6 +448,8 @@ impl Render for Viewer {
 
 fn open_viewer(shot: Shot, view: WeakEntity<ScreenshotsView>, window: &mut Window, cx: &mut App) {
     let width = (f32::from(window.viewport_size().width) - 120.).min(1400.);
-    let viewer = cx.new(|_| Viewer { shot, view });
-    dialog::open(viewer.into(), width, cx);
+    dialog::open(shot.name.clone(), width, window, cx, |_, _| Viewer {
+        shot,
+        view,
+    });
 }

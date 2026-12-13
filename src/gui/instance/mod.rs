@@ -582,6 +582,7 @@ impl InstanceView {
                             )
                         });
                     },
+                    window,
                     cx,
                 );
             }
@@ -617,6 +618,7 @@ impl InstanceView {
                             )
                         });
                     },
+                    window,
                     cx,
                 );
             }
@@ -850,11 +852,7 @@ impl InstanceView {
                     )
                     .when(busy, |row| {
                         row.child(h_flex().flex_none().gap(px(8.)).text_color(c.muted).child(
-                            motion::spinner(
-                                "mods-spinner",
-                                icon(IconName::Loader, c.muted).size(px(14.)),
-                                cx,
-                            ),
+                            motion::spinner(icon(IconName::Loader, c.muted).size(px(14.)), cx),
                         ))
                     })
                     .child(div().flex_1().min_w_0().truncate().when_some(
@@ -1087,14 +1085,13 @@ impl InstanceView {
         let menu = {
             let row = row.clone();
             let view = cx.entity().downgrade();
-            move |event: &gpui::MouseDownEvent, _: &mut Window, cx: &mut App| {
+            move |event: &gpui::MouseDownEvent, window: &mut Window, cx: &mut App| {
                 let Ok(entries) =
                     view.read_with(cx, |this, cx| this.row_menu(&row, view.clone(), cx))
                 else {
                     return;
                 };
-                AppState::global(cx)
-                    .update(cx, |s, cx| s.open_context_menu(event.position, entries, cx));
+                crate::gui::widgets::menu::open(event.position, entries, window, cx);
             }
         };
         let own_badge = self.from_pack && matches!(row.origin, Origin::Own(_));

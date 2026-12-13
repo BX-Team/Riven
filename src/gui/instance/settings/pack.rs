@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     AnyElement, App, Context, Hsla, IntoElement, ParentElement as _, SharedString, Styled as _,
-    div, px, relative,
+    Window, div, px, relative,
 };
 use riven_format::{Instance, Release, State};
 use riven_sync::remote;
@@ -42,12 +42,13 @@ pub(super) struct PackPanel {
 }
 
 /// Asks before letting the player add mods to a pack instance.
-pub fn confirm_unlock(id: String, cx: &mut App) {
+pub fn confirm_unlock(id: String, window: &mut Window, cx: &mut App) {
     dialog::confirm(
         t!("confirm.unlock_title"),
         t!("confirm.unlock_body"),
         t!("confirm.unlock_action"),
         move |_, cx| set_own_mods(&id, true, cx),
+        window,
         cx,
     );
 }
@@ -144,16 +145,14 @@ impl InstanceSettings {
     }
 
     /// Installs the pack again with the picked channel and groups, or its newer version.
-    fn apply_pack(&mut self, cx: &mut Context<Self>) {
+    fn apply_pack(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(pack) = &self.pack else {
             return;
         };
         let id = self.id.clone();
         if pack.upstream.is_some() && Self::group_changes(pack).is_empty() {
-            AppState::global(cx).update(cx, |s, cx| {
-                s.update_pack(&id, cx);
-                s.close_modal(cx);
-            });
+            moonglass::dialog::close(window, cx);
+            AppState::global(cx).update(cx, |s, cx| s.update_pack(&id, cx));
             return;
         }
         let request = Request {
@@ -168,8 +167,8 @@ impl InstanceSettings {
                 t!("instance_settings.pack_applying"),
                 cx,
             );
-            s.close_modal(cx);
         });
+        moonglass::dialog::close(window, cx);
     }
 
     /// Checks the pack's files; the result comes as a toast when the check ends.
@@ -214,7 +213,7 @@ impl InstanceSettings {
                     )
                 })
                 .disabled(busy)
-                .on_click(cx.listener(|this, _, _, cx| this.apply_pack(cx)))
+                .on_click(cx.listener(|this, _, window, cx| this.apply_pack(window, cx)))
         } else {
             Button::new("pack-check-now")
                 .label(if checking {
@@ -468,9 +467,9 @@ impl InstanceSettings {
             Switch::new("own-mods", own_mods)
                 .large()
                 .accessible(t!("instance_settings.own_mods"))
-                .on_change(move |on, _, cx| {
+                .on_change(move |on, window, cx| {
                     if on {
-                        confirm_unlock(unlock_id.clone(), cx)
+                        confirm_unlock(unlock_id.clone(), window, cx)
                     } else {
                         set_own_mods(&unlock_id, false, cx)
                     }

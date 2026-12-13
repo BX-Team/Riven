@@ -106,10 +106,11 @@ impl SettingsView {
                             .ghost()
                             .icon(IconName::Trash)
                             .tooltip(t!("accounts.remove"))
-                            .on_click(move |_, _, cx| {
+                            .on_click(move |_, window, cx| {
                                 accounts::confirm_remove_account(
                                     remove_id.clone(),
                                     remove_name.clone(),
+                                    window,
                                     cx,
                                 )
                             }),
@@ -126,7 +127,7 @@ impl SettingsView {
                         .primary()
                         .size(ButtonSize::Md)
                         .label(t!("accounts.add_microsoft"))
-                        .on_click(|_, _, cx| microsoft::open_add_microsoft(cx)),
+                        .on_click(|_, window, cx| microsoft::open_add_microsoft(window, cx)),
                 )
                 .child(
                     Button::new("settings-add-offline")
