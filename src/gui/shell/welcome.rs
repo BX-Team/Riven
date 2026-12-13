@@ -15,7 +15,7 @@ use crate::gui::accounts::offline;
 use crate::gui::common::assets;
 use crate::gui::common::state::AppState;
 use crate::gui::instance::create::{self, Mode};
-use crate::gui::settings::launch::{java_list, memory_cap, memory_card, rescan_button};
+use crate::gui::settings::launch::{java_list, memory_card, rescan_button};
 use crate::gui::settings::{card, card_bg, card_title, edge, link, prefs, reapply_theme, write};
 use crate::gui::widgets::java_picker::{self, JavaPicker};
 use crate::gui::widgets::memory_slider::{self, amount};
@@ -111,9 +111,7 @@ impl Welcome {
         );
         java.update(cx, |j, _| j.set_compact());
         let memory_max = prefs(cx).launch.memory.max;
-        let memory = cx.new(|_| {
-            memory_slider::scale_state(memory_cap(memory_max)).default_value(memory_max as f32)
-        });
+        let memory = cx.new(|_| memory_slider::state(memory_max));
         let subs = vec![
             cx.subscribe(&memory, |this, _, event: &SliderEvent, cx| {
                 let (SliderEvent::Change(v) | SliderEvent::Release(v)) = event;

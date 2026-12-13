@@ -33,14 +33,14 @@ const JAVA_ROW: f32 = 50.;
 const JAVA_GAP: f32 = 2.;
 
 /// The labels under the memory bar, each at its own spot: the floor, doubling gigabytes, and the total.
-fn scale(cap: u32, mono: SharedString, cx: &App) -> impl IntoElement {
+fn scale(top: u32, mono: SharedString, cx: &App) -> impl IntoElement {
     let c = cx.theme().colors;
     let at = |mb: u32, text: String| {
         // A zero-wide box at the value, so the label centers on it.
         div()
             .absolute()
             .top_0()
-            .left(relative(memory_slider::position(mb as f32, cap)))
+            .left(relative(memory_slider::position(mb as f32, top)))
             .w(px(0.))
             .flex()
             .justify_center()
@@ -62,8 +62,8 @@ fn scale(cap: u32, mono: SharedString, cx: &App) -> impl IntoElement {
         .children(
             (0..)
                 .map(|i| 1024 << i)
-                .take_while(|mb| memory_slider::position(*mb as f32, cap) < 0.8)
-                .filter(|mb| memory_slider::position(*mb as f32, cap) > 0.12)
+                .take_while(|mb| memory_slider::position(*mb as f32, top) < 0.8)
+                .filter(|mb| memory_slider::position(*mb as f32, top) > 0.12)
                 .map(|mb| at(mb, amount(mb))),
         )
         .child(
@@ -71,17 +71,8 @@ fn scale(cap: u32, mono: SharedString, cx: &App) -> impl IntoElement {
                 .absolute()
                 .right_0()
                 .top_0()
-                .child(t!("settings.memory_ram", amount = amount(cap)).to_string()),
+                .child(t!("settings.memory_ram", amount = amount(top)).to_string()),
         )
-}
-
-/// The top of the memory bar: the installed memory in whole gigabytes, or more if already set higher.
-pub(crate) fn memory_cap(max: u32) -> u32 {
-    riven_launch::java::total_memory_mb()
-        .map(|t| t / 1024 * 1024)
-        .unwrap_or(32 * 1024)
-        .max(max)
-        .max(memory_slider::FLOOR * 4)
 }
 
 /// The memory bar dragged to set the most memory, its scale, and a warning past half the RAM.
@@ -98,7 +89,7 @@ pub(crate) fn memory_bar(
     v_flex()
         .gap(px(14.))
         .child(memory_track(key, slider, max, window, cx))
-        .child(scale(memory_cap(max), mono, cx))
+        .child(scale(memory_slider::top(slider, cx), mono, cx))
         .when(installed.is_some_and(|t| max > t / 2), |col| {
             col.child(
                 h_flex()
@@ -121,8 +112,8 @@ pub(crate) fn memory_track(
     cx: &mut App,
 ) -> AnyElement {
     let c = cx.theme().colors;
-    let cap = memory_cap(max);
-    let share = |mb: f32| relative(memory_slider::position(mb, cap));
+    let top = memory_slider::top(slider, cx);
+    let share = |mb: f32| relative(memory_slider::position(mb, top));
     // The value moves in steps; the fill glides between them.
     let shown = motion::glide(
         SharedString::from(format!("{key}-fill")),

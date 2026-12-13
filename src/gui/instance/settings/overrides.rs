@@ -13,7 +13,7 @@ use crate::gui::common::state::AppState;
 use crate::gui::settings::launch::{self as launch_settings, EnvRow};
 use crate::gui::settings::{card_bg, edge, link};
 use crate::gui::widgets::java_picker;
-use crate::gui::widgets::memory_slider::amount;
+use crate::gui::widgets::memory_slider::{self, amount};
 use moonglass::theme::ActiveTheme as _;
 use moonglass::{self, Tabs, TextArea, TextField, W_SEMIBOLD, h_flex, v_flex};
 
@@ -56,8 +56,9 @@ impl InstanceSettings {
             Group::Memory => {
                 o.memory = on.then_some(global.memory);
                 self.memory_max = global.memory.max;
-                let max = global.memory.max as f32;
-                self.memory.update(cx, |m, cx| m.set_value(max, window, cx));
+                let max = global.memory.max;
+                self.memory
+                    .update(cx, |m, cx| memory_slider::show(m, max, window, cx));
             }
             Group::Java => {
                 o.java = on.then(|| global.java.clone());

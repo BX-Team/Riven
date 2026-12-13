@@ -308,10 +308,7 @@ impl SettingsView {
         );
         java.update(cx, |j, _| j.set_compact());
         let memory_max = prefs(cx).launch.memory.max;
-        let memory = cx.new(|_| {
-            memory_slider::scale_state(launch::memory_cap(memory_max))
-                .default_value(memory_max as f32)
-        });
+        let memory = cx.new(|_| memory_slider::state(memory_max));
         subs.push(cx.subscribe(&memory, |this, _, event: &SliderEvent, cx| {
             let (SliderEvent::Change(v) | SliderEvent::Release(v)) = event;
             let max = (v.end().round() as u32).max(memory_slider::FLOOR);
@@ -365,7 +362,7 @@ impl SettingsView {
         if self.memory_max != launch.memory.max {
             self.memory_max = launch.memory.max;
             self.memory.update(cx, |m, cx| {
-                m.set_value(launch.memory.max as f32, window, cx)
+                memory_slider::show(m, launch.memory.max, window, cx)
             });
         }
         self.java.update(cx, |j, cx| j.show(launch.java, cx));

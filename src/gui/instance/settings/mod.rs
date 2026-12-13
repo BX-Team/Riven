@@ -208,10 +208,7 @@ impl InstanceSettings {
         java.update(cx, |j, _| j.set_compact());
 
         let memory_max = effective.memory.max;
-        let memory = cx.new(|_| {
-            memory_slider::scale_state(launch_settings::memory_cap(memory_max))
-                .default_value(memory_max as f32)
-        });
+        let memory = cx.new(|_| memory_slider::state(memory_max));
         subs.push(cx.subscribe(&memory, |this, _, event: &SliderEvent, cx| {
             let (SliderEvent::Change(v) | SliderEvent::Release(v)) = event;
             let max = (v.end().round() as u32).max(memory_slider::FLOOR);
