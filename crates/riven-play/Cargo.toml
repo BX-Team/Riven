@@ -13,7 +13,7 @@ futures-util.workspace = true
 getrandom.workspace = true
 hex.workspace = true
 hmac = "0.13"
-if-addrs = "0.15"
+if-addrs = "0.16"
 md-5 = "0.11"
 quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs"] }
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
