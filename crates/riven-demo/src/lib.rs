@@ -62,9 +62,12 @@ fn open(cx: &mut App) {
         window.set_window_title("Riven Launcher");
         cx.new(|cx| shell::app::Demo::new(window, cx))
     });
-    if let Err(e) = opened {
-        tracing::error!("cannot open the demo window: {e}");
-    }
+    cx.spawn(async move |_| {
+        if let Err(e) = opened.await {
+            tracing::error!("cannot open the demo window: {e}");
+        }
+    })
+    .detach();
 }
 
 #[cfg(target_family = "wasm")]

@@ -193,7 +193,6 @@ impl Render for SignIn {
                 .gap(px(10.))
                 .text_color(c.muted)
                 .child(moonglass::motion::spinner(
-                    "bxid-wait",
                     moonglass::icon(IconName::Loader, c.muted),
                     cx,
                 ))

@@ -68,15 +68,16 @@ fn open_main_window(cx: &mut App) {
         window.set_window_title("Riven Launcher");
         shell::app::RivenApp::view(window, cx)
     });
-    match opened {
-        Ok((handle, _)) => {
+    cx.spawn(async move |cx| match opened.await {
+        Ok((handle, _)) => cx.update(|cx| {
             AppState::global(cx).update(cx, |s, _| s.main_window = Some(handle));
-        }
+        }),
         Err(e) => {
             tracing::error!("cannot open the main window: {e}");
-            cx.quit();
+            cx.update(|cx| cx.quit());
         }
-    }
+    })
+    .detach();
 }
 
 /// Picks the UI language: the saved one, else the system's when we have it, else English.

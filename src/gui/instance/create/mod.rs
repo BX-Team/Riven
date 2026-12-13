@@ -717,7 +717,6 @@ impl NewInstance {
                 .min_w_0()
                 .text_color(c.muted)
                 .child(motion::spinner(
-                    "new-instance-busy",
                     icon(IconName::Loader, c.muted).size(px(14.)),
                     cx,
                 ))
