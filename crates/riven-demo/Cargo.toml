@@ -14,7 +14,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 gpui = { package = "gpui-pre", version = "=0.3.16" }
-gpui-base = "0.13.0"
+gpui-base = "1.0.0"
 moonglass = "0.6.0"
 tracing.workspace = true
 
