@@ -37,6 +37,9 @@ pub struct Skin {
 pub struct MySkins {
     #[serde(default)]
     pub recent: Vec<Skin>,
+    /// How many skins one BX ID keeps; 0 when the service did not say.
+    #[serde(default)]
+    pub limit: usize,
 }
 
 /// An offline nick this BX ID holds, with the skin it wears.
@@ -94,6 +97,11 @@ async fn signed(request: reqwest::RequestBuilder) -> Result<reqwest::Response, P
 /// The library: every skin this BX ID uploaded.
 pub async fn mine() -> Result<MySkins, PlayError> {
     read(signed(riven_sources::client().get(url("/me"))).await?).await
+}
+
+/// Deletes a skin from the library; [`PlayError::Taken`] while a nick wears it.
+pub async fn remove(hash: &str) -> Result<(), PlayError> {
+    done(signed(riven_sources::client().delete(url(&format!("/me/{hash}")))).await?).await
 }
 
 pub async fn profiles() -> Result<MyProfiles, PlayError> {

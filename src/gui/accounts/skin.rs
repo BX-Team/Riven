@@ -7,8 +7,9 @@ use gpui::{
 };
 use moonglass::theme::ActiveTheme as _;
 use moonglass::toast::ToastKind;
-use moonglass::{Button, ButtonSize, h_flex, v_flex};
+use moonglass::{Button, ButtonSize, IconName, h_flex, v_flex};
 use riven_format::{Account, AccountKind};
+use riven_play::PlayError;
 use riven_play::skins::SkinModel;
 use rust_i18n::t;
 use sha2::Digest as _;
@@ -50,6 +51,8 @@ pub struct SkinDialog {
     library: Vec<Item>,
     /// Skins this BX ID uploaded, newest first, with whether each was worn with slim arms.
     cloud: Vec<(Item, bool)>,
+    /// How many skins BX ID keeps; 0 until it is known.
+    cloud_limit: usize,
     busy: bool,
     error: Option<SharedString>,
 }
@@ -231,6 +234,7 @@ impl SkinDialog {
             slim: false,
             library: library(),
             cloud: Vec::new(),
+            cloud_limit: 0,
             busy: false,
             error: None,
         };
@@ -292,19 +296,21 @@ impl SkinDialog {
                 Err(e) => Err(e),
             };
             let mut cloud = Vec::new();
-            for skin in mine.map(|m| m.recent).unwrap_or_default() {
+            let mine = mine.unwrap_or_default();
+            for skin in mine.recent {
                 if let Ok(png) = riven_play::skins::download(&skin.url).await {
                     cloud.push((png, skin.model == SkinModel::Slim));
                 }
             }
-            (worn, cloud)
+            (worn, cloud, mine.limit)
         });
         cx.spawn(async move |this, cx| {
-            let Ok((worn, cloud)) = fetched.await else {
+            let Ok((worn, cloud, cloud_limit)) = fetched.await else {
                 return;
             };
             let _ = this.update(cx, |this, cx| {
                 this.loading = false;
+                this.cloud_limit = cloud_limit;
                 match worn {
                     Ok(Some((png, slim))) => match keep(&png) {
                         Ok(item) => {
@@ -423,6 +429,32 @@ impl SkinDialog {
         self.finish(done, t!("skin.reset_done"), cx);
     }
 
+    /// Deletes the shown skin from BX ID; its PNG stays in the library on this computer.
+    fn delete(&mut self, hash: String, cx: &mut Context<Self>) {
+        self.busy = true;
+        self.error = None;
+        let deleted = runtime::spawn({
+            let hash = hash.clone();
+            async move { riven_play::skins::remove(&hash).await }
+        });
+        cx.spawn(async move |this, cx| {
+            let result = deleted.await;
+            let _ = this.update(cx, |this, cx| {
+                this.busy = false;
+                match result {
+                    Ok(Ok(()) | Err(PlayError::NotFound(_))) => {
+                        this.cloud.retain(|(item, _)| item.hash != hash)
+                    }
+                    Ok(Err(e)) => this.error = Some(problem::play_error(&e).into()),
+                    Err(_) => {}
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
     /// Waits for a change, then shows the new head everywhere and closes the dialog.
     fn finish(
         &mut self,
@@ -514,6 +546,7 @@ impl SkinDialog {
                     .hover(|s| s.border_color(c.border))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.picked = Some(item.clone());
+                        this.error = None;
                         if let Some(slim) = slim {
                             this.slim = slim;
                         }
@@ -572,6 +605,14 @@ impl Render for SkinDialog {
             .filter(|item| !self.cloud.iter().any(|(c, _)| c.hash == item.hash))
             .map(|item| (item.clone(), None))
             .collect();
+        let cloud_title = match self.cloud_limit {
+            0 => t!("skin.cloud"),
+            max => t!("skin.cloud_count", count = cloud.len(), max = max),
+        };
+        let deletable = self
+            .shown()
+            .map(|i| i.hash.clone())
+            .filter(|hash| cloud.iter().any(|(c, _)| c.hash == *hash));
         let stage = div()
             .flex()
             .flex_none()
@@ -608,19 +649,46 @@ impl Render for SkinDialog {
                     .label(t!("skin.choose_file"))
                     .on_click(cx.listener(|this, _, _, cx| this.choose_file(cx))),
             )
-            .when(!cloud.is_empty(), |d| {
-                d.child(caption(t!("skin.cloud").into(), cx))
-                    .child(self.grid(cloud, cx))
-            })
-            .when(!local.is_empty(), |d| {
-                d.child(caption(t!("skin.library").into(), cx))
-                    .child(self.grid(local, cx))
-            })
+            .when(!cloud.is_empty() || !local.is_empty(), |d| {
+                d.child(
+                    div()
+                        .id("skin-lists")
+                        .max_h(px(186.))
+                        .overflow_y_scroll()
+                        .flex()
+                        .flex_col()
+                        .gap(px(12.))
+                        .when(!cloud.is_empty(), |d| {
+                            d.child(caption(cloud_title.into(), cx))
+                                .child(self.grid(cloud, cx))
+                        })
+                        .when(!local.is_empty(), |d| {
+                            d.child(caption(t!("skin.library").into(), cx))
+                                .child(self.grid(local, cx))
+                        }),
+                )
+            });
+
+        let left = v_flex()
+            .flex_none()
+            .gap(px(8.))
+            .child(stage)
+            .when_some(deletable, |d, hash| {
+                d.child(
+                    Button::new("skin-delete")
+                        .ghost()
+                        .icon(IconName::Trash)
+                        .label(t!("skin.delete"))
+                        .disabled(self.busy)
+                        .on_click(cx.listener(move |this, _, _, cx| this.delete(hash.clone(), cx))),
+                )
+            });
+        let body = v_flex()
+            .gap(px(14.))
+            .child(h_flex().items_start().gap(px(18.)).child(left).child(side))
             .when_some(self.error.clone(), |d, error| {
                 d.child(problem::inline(error, cx))
             });
-
-        let body = h_flex().items_start().gap(px(18.)).child(stage).child(side);
         let reset = Button::new("skin-reset")
             .ghost()
             .size(ButtonSize::Md)

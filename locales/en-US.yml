@@ -411,6 +411,8 @@ skin:
   choose_file: Choose a PNG…
   png_files: Skins
   cloud: On BX ID
+  cloud_count: "On BX ID · %{count} of %{max}"
+  delete: Delete from BX ID
   library: On this computer
   apply: Apply
   reset_microsoft: Default skin
@@ -1048,6 +1050,8 @@ errors:
   SKIN_NOT_PNG: A skin has to be a PNG image.
   SKIN_SIZE: "A skin is 64×64 or 64×32 pixels, not %{width}×%{height}."
   SKIN_UNKNOWN: That skin is gone.
+  SKIN_LIMIT: "Your BX ID already keeps %{max} skins, the most it can. Pick one under “On BX ID” and delete it first."
+  SKIN_WORN: "%{name} wears this skin. Give that nick another skin first, then delete this one."
 discord:
   via_riven: "Playing through Riven"
   server: "On %{address}"

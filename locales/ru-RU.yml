@@ -411,6 +411,8 @@ skin:
   choose_file: Выбрать PNG…
   png_files: Скины
   cloud: В BX ID
+  cloud_count: "В BX ID · %{count} из %{max}"
+  delete: Удалить из BX ID
   library: На этом компьютере
   apply: Применить
   reset_microsoft: Стандартный скин
@@ -1048,6 +1050,8 @@ errors:
   SKIN_NOT_PNG: Скин должен быть картинкой PNG.
   SKIN_SIZE: "Скин бывает 64×64 или 64×32 пикселя, а не %{width}×%{height}."
   SKIN_UNKNOWN: Этого скина уже нет.
+  SKIN_LIMIT: "В вашем BX ID уже %{max} скинов, больше не поместится. Выберите ненужный в списке «В BX ID» и удалите его."
+  SKIN_WORN: "Этот скин надет на %{name}. Сначала поставьте этому нику другой скин, потом удалите этот."
 discord:
   via_riven: "Играет через Riven"
   server: "Сервер %{address}"
