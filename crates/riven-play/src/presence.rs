@@ -125,6 +125,12 @@ impl Signaller {
     }
 }
 
+/// From half to one and a half of `delay`, so launchers cut off together do not all return at once.
+fn spread(delay: Duration) -> Duration {
+    let random = getrandom::u32().unwrap_or(u32::MAX / 2);
+    delay.mul_f64(0.5 + f64::from(random) / f64::from(u32::MAX))
+}
+
 /// Connects on the current tokio runtime; `on_event` runs on that runtime for every event.
 pub fn connect(on_event: impl Fn(Event) + Send + Sync + 'static) -> Connection {
     let (activity, mut activity_rx) = watch::channel(None);
@@ -145,7 +151,7 @@ pub fn connect(on_event: impl Fn(Event) + Send + Sync + 'static) -> Connection {
                     }
                 }
             }
-            tokio::time::sleep(retry).await;
+            tokio::time::sleep(spread(retry)).await;
             retry = (retry * 2).min(RETRY_MAX);
             if outbox_rx.is_closed() {
                 return;
