@@ -6,6 +6,7 @@ use riven_launch::instances::Instances;
 
 use super::session::Session;
 use crate::gui::instance::mods;
+use crate::gui::shell::notice;
 use crate::gui::shell::updater;
 
 /// The screen shown next to the sidebar.
@@ -60,6 +61,7 @@ pub struct AppState {
     pub update: updater::Update,
     /// When GitHub last answered an update check, and whether the player asked for it.
     pub update_checked: Option<(std::time::SystemTime, bool)>,
+    pub notices: notice::Notices,
     /// An instance whose view should switch to its Worlds tab; the view clears it.
     pub show_worlds: Option<String>,
     /// The settings should open on their Game page; the shell clears it.
@@ -220,6 +222,7 @@ impl AppState {
             ticking: false,
             update: Default::default(),
             update_checked: None,
+            notices: Default::default(),
             show_worlds: None,
             open_launch_settings: false,
         }

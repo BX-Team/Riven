@@ -90,6 +90,7 @@ impl RivenApp {
         cx.defer(super::updater::check_at_startup);
         AppState::global(cx).update(cx, |s, cx| {
             s.load_skins(cx);
+            s.watch_notices(cx);
             s.adopt_running(cx);
             s.check_modpacks(cx);
         });
@@ -577,6 +578,7 @@ impl Render for RivenApp {
             .bg(c.bg)
             .ui_text(cx)
             .child(title_bar)
+            .children(super::notice::strips(cx))
             .child(div().flex_1().min_h_0().child(body))
             .children(bar)
             .children(edges)

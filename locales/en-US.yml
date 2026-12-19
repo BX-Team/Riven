@@ -915,6 +915,10 @@ add_content:
   drop_about: "The kind comes from the contents: a .jar goes to mods, a zip with pack.mcmeta to resource packs, shaders to shaders."
   drop_note: "Files from disk are copied into the instance and cannot be updated."
   pick_files: "Pick files…"
+notice:
+  unsupported: "Riven %{version} is no longer supported: friends, skins and playing together may stop working. Update the launcher."
+  update: Update
+  more: Learn more
 update:
   whats_new: "What's new in %{version}"
   whats_new_hint: The release notes of the version you have

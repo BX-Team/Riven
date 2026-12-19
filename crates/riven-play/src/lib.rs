@@ -3,6 +3,7 @@ pub mod id;
 pub mod lan;
 pub mod lobby;
 pub mod net;
+pub mod notice;
 pub mod presence;
 pub mod skins;
 pub mod tunnel;
