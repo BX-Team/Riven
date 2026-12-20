@@ -3,6 +3,7 @@ mod files;
 mod overrides;
 mod overview;
 mod pack;
+mod version;
 
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
@@ -125,6 +126,7 @@ pub struct InstanceSettings {
     builds: Vec<SharedString>,
     changing_version: bool,
     version_error: Option<SharedString>,
+    moving: Option<version::Move>,
     icon_error: Option<SharedString>,
     java: Entity<JavaPicker>,
     java_scroll: ScrollHandle,
@@ -306,6 +308,7 @@ impl InstanceSettings {
             builds: Vec::new(),
             changing_version: false,
             version_error: None,
+            moving: None,
             icon_error: None,
             java,
             java_scroll: ScrollHandle::new(),
@@ -368,7 +371,7 @@ impl InstanceSettings {
         cx.notify();
     }
 
-    /// Writes the edited fields over the instance on disk, keeping what launches changed.
+    /// Writes the edited fields over the instance on disk, keeping what launches and version changes wrote.
     fn write(&mut self, cx: &mut App) {
         self.edited = false;
         let mut fresh = self
@@ -377,10 +380,6 @@ impl InstanceSettings {
             .unwrap_or_else(|_| self.instance.clone());
         fresh.name = self.instance.name.clone();
         fresh.overrides = self.instance.overrides.clone();
-        if !self.from_pack {
-            fresh.minecraft = self.instance.minecraft.clone();
-            fresh.loader = self.instance.loader.clone();
-        }
         self.instance = fresh;
         let (id, instance) = (self.id.clone(), self.instance.clone());
         AppState::global(cx).update(cx, |s, cx| s.save_instance(&id, &instance, cx));

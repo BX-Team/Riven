@@ -3,7 +3,7 @@ use gpui::{
     AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
     StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
-use riven_format::{Loader, LoaderKind};
+use riven_format::LoaderKind;
 use rust_i18n::t;
 
 use super::{InstanceSettings, files};
@@ -94,49 +94,6 @@ impl InstanceSettings {
             let _ = this.update(cx, |this, cx| {
                 this.releases = releases.into_iter().map(Into::into).collect();
                 cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    /// Switches Minecraft or the loader, looking up the loader's newest build for that version.
-    fn change_version(
-        &mut self,
-        minecraft: String,
-        loader: Option<LoaderKind>,
-        cx: &mut Context<Self>,
-    ) {
-        self.changing_version = true;
-        self.version_error = None;
-        cx.notify();
-        cx.spawn(async move |this, cx| {
-            let mc = minecraft.clone();
-            let found = runtime::spawn(async move {
-                match loader {
-                    Some(kind) => meta::game_meta()
-                        .loader_version(kind, &mc)
-                        .await
-                        .map(|version| Some(Loader { kind, version }))
-                        .map_err(|e| e.to_string()),
-                    None => Ok(None),
-                }
-            })
-            .await
-            .unwrap_or_else(|_| Err("cancelled".into()));
-            let _ = this.update(cx, |this, cx| {
-                this.changing_version = false;
-                match found {
-                    Ok(loader) => {
-                        this.instance.minecraft = minecraft;
-                        this.instance.loader = loader;
-                        this.save(cx);
-                        this.load_builds(cx);
-                    }
-                    Err(e) => {
-                        this.version_error = Some(e.into());
-                        cx.notify();
-                    }
-                }
             });
         })
         .detach();
@@ -322,9 +279,14 @@ impl InstanceSettings {
                         Some(build.clone().into()),
                         move |v, _, cx| {
                             let _ = pick_build.update(cx, |this, cx| {
-                                if let Some(loader) = &mut this.instance.loader {
+                                if let Some(mut loader) = this.instance.loader.clone() {
                                     loader.version = v.to_string();
-                                    this.save(cx);
+                                    this.moving = None;
+                                    this.set_version(
+                                        this.instance.minecraft.clone(),
+                                        Some(loader),
+                                        cx,
+                                    );
                                 }
                             });
                         },
@@ -576,6 +538,7 @@ impl InstanceSettings {
         v_flex()
             .gap(px(16.))
             .child(self.render_hero(cx))
+            .children(self.render_move(cx))
             .child(self.render_stats(cx))
             .child(self.render_folders(cx))
             .child(self.render_actions(cx))

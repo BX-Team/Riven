@@ -1,3 +1,5 @@
+mod migrate;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -13,6 +15,8 @@ use riven_sync::{Store, install};
 use crate::instances::Instances;
 use crate::instances::mods::{self, DISABLED};
 use crate::{LaunchError, io};
+
+pub use migrate::Migration;
 
 const API_CACHE_TTL: Duration = Duration::from_secs(3600);
 
@@ -135,16 +139,21 @@ pub struct Workbench {
 impl Workbench {
     /// Reads the instance's mods and looks the ones the player did not add up on Modrinth.
     pub async fn open(store: &Instances, id: &str) -> Result<Self, LaunchError> {
-        Self::read(store, id, true).await
+        Self::read(store, id, store.load(id)?, true).await
     }
 
     /// Only the player's own entries: enough to remove them, not to resolve new dependencies.
     pub async fn open_own(store: &Instances, id: &str) -> Result<Self, LaunchError> {
-        Self::read(store, id, false).await
+        Self::read(store, id, store.load(id)?, false).await
     }
 
-    async fn read(store: &Instances, id: &str, others: bool) -> Result<Self, LaunchError> {
-        let instance = store.load(id)?;
+    /// `instance` may differ from the saved one, to plan for a version it is not on yet.
+    async fn read(
+        store: &Instances,
+        id: &str,
+        instance: Instance,
+        others: bool,
+    ) -> Result<Self, LaunchError> {
         let game_dir = store.game_dir(id);
         let mods_locked = !editable(&instance, &game_dir);
         let vanilla = instance.loader.is_none();
@@ -728,7 +737,7 @@ mod tests {
 
     use super::*;
 
-    fn own_entry(id: &str, path: &str, source: Source) -> Entry {
+    pub(super) fn own_entry(id: &str, path: &str, source: Source) -> Entry {
         Entry {
             id: id.into(),
             kind: Kind::Mod,

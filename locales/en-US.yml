@@ -626,7 +626,21 @@ instance_settings:
   custom: custom
   version: Version
   set_by_pack: The pack sets the version and icon
-  looking_up: Looking up the loader…
+  looking_up: Checking the loader and mods…
+  move_title: "Move to %{target}"
+  move_updated: "Mods and packs to update: %{n}"
+  move_added: "New dependencies"
+  move_stranded: "No version yet"
+  move_dependents: "Need a mod that has no version"
+  move_unknown: "Not from Modrinth, check them yourself"
+  move_more: "%{names} and %{n} more"
+  move_failed: "Could not work out what happens to the mods: %{error}. You can change only the version; the mods then stay as they are."
+  move_switch_off: Turn off mods without a version
+  move_switch_off_hint: "The game may not start with them. Check for updates in Mods later, then turn them back on"
+  move_copy: Move a copy
+  move_copy_hint: "This instance stays as it is. A world opened in a newer version cannot go back"
+  move_apply: Move
+  move_version_only: Change only the version
   never_played: Not played yet
   own_mods: Unlock the pack
   own_mods_hint: Your own mods, switching off and removing the pack's. The rest still updates with the pack.
