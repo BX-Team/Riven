@@ -175,9 +175,10 @@ class AuthlibTest {
     private static List<Object> httpClients(ClassLoader loader) throws Exception {
         List<Object> clients = new ArrayList<>();
         try {
-            clients.add(loader.loadClass("com.mojang.authlib.minecraft.client.MinecraftClient")
-                    .getConstructor(String.class, Proxy.class)
-                    .newInstance("token", Proxy.NO_PROXY));
+            // Its one public constructor also takes the client version since authlib 13.
+            Constructor<?> constructor = loader.loadClass("com.mojang.authlib.minecraft.client.MinecraftClient")
+                    .getConstructors()[0];
+            clients.add(constructor.newInstance(arguments(constructor)));
         } catch (ClassNotFoundException e) {
             // Before authlib 2.3.
         }
@@ -185,11 +186,8 @@ class AuthlibTest {
             Class<?> service = loader.loadClass("com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService");
             if (find(service, "createUrlConnection") != null) {
                 for (Constructor<?> constructor : service.getConstructors()) {
-                    Object[] args = Arrays.stream(constructor.getParameterTypes())
-                            .map(type -> type == Proxy.class ? Proxy.NO_PROXY : type == String.class ? "token" : null)
-                            .toArray();
                     try {
-                        clients.add(constructor.newInstance(args));
+                        clients.add(constructor.newInstance(arguments(constructor)));
                         break;
                     } catch (Exception e) {
                         // Another constructor may take what we have.
@@ -200,6 +198,12 @@ class AuthlibTest {
             // Gone in authlib 10.
         }
         return clients;
+    }
+
+    private static Object[] arguments(Constructor<?> constructor) {
+        return Arrays.stream(constructor.getParameterTypes())
+                .map(type -> type == Proxy.class ? Proxy.NO_PROXY : type == String.class ? "token" : null)
+                .toArray();
     }
 
     private static Method find(Class<?> type, String name) {
