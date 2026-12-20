@@ -5825,7 +5825,7 @@ dependencies = [
 
 [[package]]
 name = "riven"
-version = "1.3.2"
+version = "1.4.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -5864,7 +5864,7 @@ dependencies = [
 
 [[package]]
 name = "riven-build"
-version = "1.3.2"
+version = "1.4.0"
 dependencies = [
  "dunce",
  "futures-util",
@@ -5888,7 +5888,7 @@ dependencies = [
 
 [[package]]
 name = "riven-demo"
-version = "1.3.2"
+version = "1.4.0"
 dependencies = [
  "gpui",
  "gpui-base",
@@ -5899,7 +5899,7 @@ dependencies = [
 
 [[package]]
 name = "riven-format"
-version = "1.3.2"
+version = "1.4.0"
 dependencies = [
  "base64",
  "ed25519-dalek",
@@ -5912,7 +5912,7 @@ dependencies = [
 
 [[package]]
 name = "riven-game"
-version = "1.3.2"
+version = "1.4.0"
 dependencies = [
  "flate2",
  "futures-util",
@@ -5933,7 +5933,7 @@ dependencies = [
 
 [[package]]
 name = "riven-launch"
-version = "1.3.2"
+version = "1.4.0"
 dependencies = [
  "base64",
  "chacha20poly1305",
@@ -5974,7 +5974,7 @@ dependencies = [
 
 [[package]]
 name = "riven-play"
-version = "1.3.2"
+version = "1.4.0"
 dependencies = [
  "bytes",
  "futures-util",
@@ -6005,7 +6005,7 @@ dependencies = [
 
 [[package]]
 name = "riven-resolve"
-version = "1.3.2"
+version = "1.4.0"
 dependencies = [
  "riven-format",
  "riven-sources",
@@ -6019,7 +6019,7 @@ dependencies = [
 
 [[package]]
 name = "riven-sources"
-version = "1.3.2"
+version = "1.4.0"
 dependencies = [
  "futures-util",
  "reqwest",
@@ -6035,7 +6035,7 @@ dependencies = [
 
 [[package]]
 name = "riven-sync"
-version = "1.3.2"
+version = "1.4.0"
 dependencies = [
  "dirs 7.0.0",
  "dunce",
