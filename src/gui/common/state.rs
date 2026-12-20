@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use gpui::{App, AppContext as _, Context, Entity, Global, Window};
 use riven_format::{Account, Accounts, Instance, Settings};
+use riven_launch::LaunchError;
 use riven_launch::instances::Instances;
 
 use super::session::Session;
@@ -292,23 +293,36 @@ impl AppState {
         .detach();
     }
 
-    /// Deletes an instance that is not running and selects a neighbour.
+    /// Deletes an instance that is not running for good and selects a neighbour.
     pub fn delete_instance(&mut self, id: &str, cx: &mut Context<Self>) {
+        if let Err(e) = self.remove_instance(id, Instances::delete, cx) {
+            tracing::error!("{e}");
+            self.error = Some(e.to_string());
+        }
+    }
+
+    /// Moves an instance that is not running to the system trash and selects a neighbour.
+    pub fn trash_instance(&mut self, id: &str, cx: &mut Context<Self>) -> Result<(), LaunchError> {
+        self.remove_instance(id, Instances::trash, cx)
+    }
+
+    fn remove_instance(
+        &mut self,
+        id: &str,
+        remove: fn(&Instances, &str) -> Result<(), LaunchError>,
+        cx: &mut Context<Self>,
+    ) -> Result<(), LaunchError> {
         if self
             .sessions
             .get(id)
             .is_some_and(super::session::Session::busy)
         {
-            return;
+            return Ok(());
         }
         let Some(store) = self.store.clone() else {
-            return;
+            return Ok(());
         };
-        if let Err(e) = store.delete(id) {
-            tracing::error!("{e}");
-            self.error = Some(e.to_string());
-            return;
-        }
+        remove(&store, id)?;
         self.sessions.remove(id);
         self.reload_instances(cx);
         let next = self
@@ -317,6 +331,7 @@ impl AppState {
             .map(|(i, _)| Route::Instance(i.clone()));
         self.settings.selected_instance = None;
         self.navigate(next.unwrap_or(Route::Empty), cx);
+        Ok(())
     }
 
     /// Where "back" leads from screens that hide the instance list.

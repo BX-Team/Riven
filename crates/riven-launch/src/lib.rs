@@ -47,6 +47,8 @@ pub enum LaunchError {
     Game(#[from] riven_game::Error),
     #[error("cannot stop the game: {0}")]
     Stop(String),
+    #[error("cannot move to the trash: {0}")]
+    Trash(#[from] trash::Error),
     #[error("a background task stopped: {0}")]
     Interrupted(String),
     #[error(transparent)]

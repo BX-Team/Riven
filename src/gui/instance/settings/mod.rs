@@ -621,10 +621,25 @@ pub fn confirm_delete(id: String, name: String, window: &mut Window, cx: &mut Ap
         t!("confirm.delete_instance_title", name = name),
         t!("confirm.delete_instance_body"),
         t!("instance.delete"),
-        move |_, cx| {
-            let id = id.clone();
-            AppState::global(cx).update(cx, |s, cx| s.delete_instance(&id, cx));
+        move |window, cx| {
+            let trashed = AppState::global(cx).update(cx, |s, cx| s.trash_instance(&id, cx));
+            if let Err(e) = trashed {
+                tracing::warn!("{e}");
+                confirm_delete_for_good(id.clone(), name.clone(), window, cx);
+            }
         },
+        window,
+        cx,
+    );
+}
+
+/// Some disks have no trash: the instance is deleted there only after a second question.
+fn confirm_delete_for_good(id: String, name: String, window: &mut Window, cx: &mut App) {
+    dialog::confirm(
+        t!("confirm.no_trash_title", name = name),
+        t!("confirm.no_trash_body"),
+        t!("confirm.no_trash_action"),
+        move |_, cx| AppState::global(cx).update(cx, |s, cx| s.delete_instance(&id, cx)),
         window,
         cx,
     );

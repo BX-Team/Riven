@@ -821,7 +821,10 @@ confirm:
   clear_logs_title: Clear the logs?
   clear_logs_body: Logs and crash reports of earlier launches are removed from every instance. The last launch's log stays.
   delete_instance_title: "Delete %{name}?"
-  delete_instance_body: "The instance folder is deleted with its worlds, configs and screenshots. This cannot be undone."
+  delete_instance_body: "The instance folder goes to the system trash with its worlds, backups, configs and screenshots."
+  no_trash_title: "Delete %{name} for good?"
+  no_trash_body: "The instance could not be moved to the trash. Its worlds, backups, configs and screenshots will be deleted from disk. This cannot be undone."
+  no_trash_action: Delete for good
   delete_mod_title: "Delete %{name}?"
   delete_mod_body: The file was added by hand, so the launcher cannot download it again.
   unlock_title: Unlock the pack?

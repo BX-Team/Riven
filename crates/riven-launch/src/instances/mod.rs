@@ -211,9 +211,23 @@ impl Instances {
         Ok(store.sweep(keep, dry_run)?)
     }
 
+    /// Removes the instance for good, its worlds and their backups too.
     pub fn delete(&self, id: &str) -> Result<(), LaunchError> {
         let dir = self.dir(id);
         std::fs::remove_dir_all(&dir).map_err(io(&dir))
+    }
+
+    /// Moves the instance's folder to the system trash, where the player can restore it from.
+    pub fn trash(&self, id: &str) -> Result<(), LaunchError> {
+        #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+        let mut context = trash::TrashContext::new();
+        // The default asks Finder, which needs the player's permission to be controlled.
+        #[cfg(target_os = "macos")]
+        {
+            use trash::macos::{DeleteMethod, TrashContextExtMacos as _};
+            context.set_delete_method(DeleteMethod::NsFileManager);
+        }
+        Ok(context.delete(self.dir(id))?)
     }
 }
 
