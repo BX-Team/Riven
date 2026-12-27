@@ -95,6 +95,12 @@
         };
         cargoToml = lib.importTOML ./Cargo.toml;
 
+        demoToolchain = pkgs.rust-bin.selectLatestNightlyWith (
+          toolchain: toolchain.minimal.override { targets = [ "wasm32-unknown-unknown" ]; }
+        );
+        wasmBindgenVersion =
+          (lib.findFirst (p: p.name == "wasm-bindgen") null (lib.importTOML ./Cargo.lock).package).version;
+
         rivenPackage =
           {
             pname,
@@ -221,25 +227,35 @@
               '';
         };
 
-        devShells.${system}.default = pkgs.mkShell {
-          buildInputs = runtimeLibs;
-          nativeBuildInputs =
-            with pkgs;
-            [
-              rustToolchain
-              pkg-config
-              git
-              cargo-about
-              jq
-            ]
-            ++ gameTools;
+        devShells.${system} = {
+          default = pkgs.mkShell {
+            buildInputs = runtimeLibs;
+            nativeBuildInputs =
+              with pkgs;
+              [
+                rustToolchain
+                pkg-config
+                git
+                cargo-about
+                jq
+              ]
+              ++ gameTools;
 
-          shellHook = ''
-            export LD_LIBRARY_PATH="${lib.makeLibraryPath (runtimeLibs ++ gameLibs)}:$LD_LIBRARY_PATH"
-            echo "Riven dev shell ready."
-            echo "  cargo run                                         # riven (GUI + CLI)"
-            echo "  cargo run --no-default-features --features cli    # riven-cli"
-          '';
+            shellHook = ''
+              export LD_LIBRARY_PATH="${lib.makeLibraryPath (runtimeLibs ++ gameLibs)}:$LD_LIBRARY_PATH"
+              echo "Riven dev shell ready."
+              echo "  cargo run                                         # riven (GUI + CLI)"
+              echo "  cargo run --no-default-features --features cli    # riven-cli"
+            '';
+          };
+
+          demo = pkgs.mkShell {
+            nativeBuildInputs = [
+              demoToolchain
+              pkgs.binaryen
+              pkgs."wasm-bindgen-cli_${lib.replaceStrings [ "." ] [ "_" ] wasmBindgenVersion}"
+            ];
+          };
         };
 
         formatter.${system} = pkgs.nixfmt;

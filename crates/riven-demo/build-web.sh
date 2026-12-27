@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the browser demo into crates/riven-demo/dist: index.html, riven_demo.js and the wasm.
-# Needs a nightly toolchain with the wasm32-unknown-unknown target (gpui's web backend
-# uses unstable wasm features) and wasm-bindgen-cli at the version in Cargo.lock.
+# Run it in `nix develop .#demo`: it needs a nightly toolchain with the wasm32-unknown-unknown
+# target (gpui's web backend uses unstable wasm features) and wasm-bindgen-cli at the version in Cargo.lock.
 set -euo pipefail
 cd "$(dirname "$0")"
 root=../..
